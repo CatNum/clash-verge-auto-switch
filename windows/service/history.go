@@ -110,7 +110,7 @@ func (h *history) sample(e entry) {
 		log.Print("无法写入测速统计")
 	}
 }
-func (h *history) candidates(results []result) {
+func (h *history) candidates(results []result, trigger entry) {
 	if h == nil {
 		return
 	}
@@ -133,7 +133,12 @@ func (h *history) candidates(results []result) {
 	defer h.mu.Unlock()
 	at := time.Now().Unix()
 	h.expire(at / daySeconds)
-	if h.append(at, map[string]any{"state": "candidates", "at": at, "readings": readings, "failures": failures}) != nil {
+	cause := "over_limit"
+	if trigger.Delay == 0 {
+		cause = "both_failed"
+	}
+	if h.append(at, map[string]any{"state": "candidates", "at": at, "readings": readings, "failures": failures,
+		"reason": trigger.Reason, "checked": trigger.Checked, "before": trigger.Delay, "candidate_reason": cause}) != nil {
 		log.Print("无法写入候选测速统计")
 	}
 }

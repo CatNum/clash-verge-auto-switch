@@ -42,7 +42,7 @@ node setup.cjs verify
 | 平台 | 操作 |
 | --- | --- |
 | [macOS](../macos/README.md) | 在仓库根目录执行 `bash macos/install.sh`，由当前用户的 LaunchAgent 启动服务。 |
-| [Windows x64](../windows/README.md) | 下载 [免编译包](https://github.com/CatNum/clash-verge-us-monitor/releases/download/v1.3.1/Clash-US-Windows-x64-v1.3.1.zip)，完整解压，在解压目录用 PowerShell 运行 `./windows/install.ps1`，登记当前用户登录自启。只双击 EXE 不会登记启动项。 |
+| [Windows x64](../windows/README.md) | 下载 [免编译包](https://github.com/CatNum/clash-verge-us-monitor/releases/download/v1.3.2/Clash-US-Windows-x64-v1.3.2.zip)，完整解压，在解压目录用 PowerShell 运行 `./windows/install.ps1`，登记当前用户登录自启。只双击 EXE 不会登记启动项。 |
 
 打开[本机监控页面](http://127.0.0.1:17896/)检查当前节点。首次触发测速前，延迟可以为空。关闭浏览器不会停止后台监控。
 

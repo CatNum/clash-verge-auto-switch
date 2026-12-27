@@ -22,18 +22,19 @@ var page []byte
 const panelAddress = "127.0.0.1:17896"
 
 type entry struct {
-	Attempts  []attempt `json:"attempts,omitempty"`
-	Checked   string    `json:"checked,omitempty"`
-	DialKind  string    `json:"dial_kind,omitempty"`
-	At        int64     `json:"at"`
-	State     string    `json:"state"`
-	Reason    string    `json:"reason,omitempty"`
-	Current   string    `json:"current,omitempty"`
-	Delay     int       `json:"delay,omitempty"`
-	Before    int       `json:"before,omitempty"`
-	Old       string    `json:"old,omitempty"`
-	Rate      float64   `json:"rate,omitempty"`
-	ConnectMS int64     `json:"connect_ms,omitempty"`
+	CooldownBypassed bool      `json:"cooldown_bypassed,omitempty"`
+	Attempts         []attempt `json:"attempts,omitempty"`
+	Checked          string    `json:"checked,omitempty"`
+	DialKind         string    `json:"dial_kind,omitempty"`
+	At               int64     `json:"at"`
+	State            string    `json:"state"`
+	Reason           string    `json:"reason,omitempty"`
+	Current          string    `json:"current,omitempty"`
+	Delay            int       `json:"delay,omitempty"`
+	Before           int       `json:"before,omitempty"`
+	Old              string    `json:"old,omitempty"`
+	Rate             float64   `json:"rate,omitempty"`
+	ConnectMS        int64     `json:"connect_ms,omitempty"`
 }
 
 type panel struct {
@@ -68,7 +69,7 @@ func newPanel(file string) *panel {
 func (p *panel) record(e entry) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if e.State == "disconnected" || e.State == "paused" || e.State == "controller_error" {
+	if len(e.Attempts) == 0 && (e.State == "disconnected" || e.State == "paused" || e.State == "controller_error") {
 		if len(p.events) > 0 && p.events[0].State == e.State {
 			return
 		}

@@ -19,3 +19,13 @@ const candidates=diagnosticRows(events,true,'');
 assert.equal(candidates.length,2);
 assert.equal(diagnosticRows(events,true,'d')[0].a.kind,'refused');
 console.log('PASS failure details, backup, historical samples and candidate filter');
+
+const reason=vm.runInNewContext(code+'\nprobeReason');
+assert.match(reason({state:'ok',reason:'slow_connect',connect_ms:1132}),/触发原因.*1132 ms.*500 ms/);
+assert.match(reason({state:'ok',reason:'dial_failed',dial_kind:'timeout',cooldown_bypassed:true}),/拨号失败.*超时.*跳过冷却/);
+assert.match(reason({state:'switched',reason:'dial_failed',dial_kind:'dns',before:750}),/DNS.*筛选原因.*750 ms/);
+assert.match(reason({state:'no_candidate',reason:'slow_connect',attempts:[{},{}]}),/主备测速均失败/);
+assert.equal(reason({state:'listening'}),'');
+assert.equal(reason({state:'ok'}),'');
+assert.match(diagnosticRows([{...events[2],reason:'dial_failed',candidate_reason:'both_failed'}],true,'')[0].reason,/拨号失败.*主备测速均失败/);
+console.log('PASS event, chart and candidate explanations');

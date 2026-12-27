@@ -20,7 +20,7 @@ func TestHistory(t *testing.T) {
 	for i := 0; i < 55; i++ {
 		h.sample(entry{At: now.Unix(), State: "ok", Delay: 211, Current: "B"})
 	}
-	h.candidates([]result{{name: "A", report: attempt{Kind: "timeout", Elapsed: 4001}}, {name: "Z", ms: 172}, {name: "D", ms: 301}})
+	h.candidates([]result{{name: "A", report: attempt{Kind: "timeout", Elapsed: 4001}}, {name: "Z", ms: 172}, {name: "D", ms: 301}}, entry{Reason: "slow_connect", Checked: "B", Delay: 615})
 	first, e := h.read(day)
 	if e != nil || bytes.Contains(first, []byte("private")) {
 		t.Fatal(e)
@@ -38,11 +38,14 @@ func TestHistory(t *testing.T) {
 		t.Fatal(len(lines))
 	}
 	var v struct {
-		State    string
-		Readings map[string]int
-		Failures map[string]attempt
+		Cause           string `json:"candidate_reason"`
+		Reason, Checked string
+		Before          int
+		State           string
+		Readings        map[string]int
+		Failures        map[string]attempt
 	}
-	if err = json.Unmarshal(lines[57], &v); err != nil || v.Failures["A"].Elapsed != 4001 || v.State != "candidates" || len(v.Readings) != 3 || v.Readings["Z"] != 172 || v.Readings["D"] != 301 {
+	if err = json.Unmarshal(lines[57], &v); err != nil || v.Failures["A"].Elapsed != 4001 || v.State != "candidates" || v.Cause != "over_limit" || v.Reason != "slow_connect" || v.Checked != "B" || v.Before != 615 || len(v.Readings) != 3 || v.Readings["Z"] != 172 || v.Readings["D"] != 301 {
 		t.Fatal(err, v)
 	}
 	if _, err = h.read(day - 30); err != errOutside {

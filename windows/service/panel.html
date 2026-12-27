@@ -329,6 +329,23 @@ function stampAt(at){
   return date+[t.getHours(),t.getMinutes(),t.getSeconds()].map(pad).join(':');
 }
 const failureNames={timeout:'请求超时',refused:'连接被拒绝',dns:'DNS 解析失败',tls:'TLS 握手或证书异常',reset:'连接中断',network:'网络不可达',unexpected_status:'响应不符合 204 要求',controller:'本机控制接口异常',unknown:'内核未细分',legacy:'旧记录未分类'};
+function triggerText(e){
+  if(e.reason==='slow_connect')return e.connect_ms?'TCP 建连耗时 '+e.connect_ms+' ms（达到 500 ms 阈值）':'TCP 建连慢';
+  if(e.reason!=='dial_failed')return '';
+  const detail=failureNames[e.dial_kind]||failureNames.unknown;
+  return '拨号失败（'+detail+'）'+(e.cooldown_bypassed?'，跳过冷却':'');
+}
+function probeReason(e){
+  const trigger=triggerText(e);
+  if(!trigger)return '';
+  let reason='触发原因 · '+trigger;
+  if(e.state==='switched'||e.state==='no_candidate'||e.state==='candidates'){
+    const ms=e.state==='no_candidate'?e.delay:e.before;
+    if(ms>0)reason+=' ｜ 筛选原因 · 复测 '+ms+' ms 超过 500 ms';
+    else if(e.candidate_reason==='both_failed'||e.attempts?.length===2)reason+=' ｜ 筛选原因 · 主备测速均失败';
+  }
+  return reason;
+}
 function probeText(a){
   const result=a.kind?(failureNames[a.kind]||failureNames.unknown):a.ms+' ms';
   const status=a.http?' · 接口 '+a.http:'';
@@ -344,7 +361,7 @@ function failedProbes(e){
 function diagnosticRows(data,candidates,query){
   const rows=[];
   function add(e,node,a,backup){
-    if(node&&node.toLowerCase().includes(query))rows.push({at:e.at,node,a,backup});
+    if(node&&node.toLowerCase().includes(query))rows.push({at:e.at,node,a,backup,reason:probeReason(e)});
   }
   for(const e of data){
     if(candidates){
@@ -376,10 +393,10 @@ function showFaults(){
   $('#pageNumber').textContent=(pageIndex+1)+' / '+pages;
   $('#older').disabled=pageIndex+1>=pages;
   $('#newer').disabled=!pageIndex;
-  const items= faults.slice(pageIndex*size,(pageIndex+1)*size).map(({at,node,a,backup})=>{
+  const items= faults.slice(pageIndex*size,(pageIndex+1)*size).map(({at,node,a,backup,reason})=>{
     const li=document.createElement('li');
     li.dataset.kind='probe_error';
-    for(const [tag,value] of [['b',short(node)],['time',stampAt(at)],['p',probeText(a)],['p',backup?'复核 · '+probeText(backup):'']]){
+    for(const [tag,value] of [['b',short(node)],['time',stampAt(at)],['p',reason],['p',probeText(a)],['p',backup?'复核 · '+probeText(backup):'']]){
       if(value){const label=document.createElement(tag);label.textContent=value;li.append(label)}
     }
     return li;
@@ -395,15 +412,13 @@ $('#older').onclick=()=>{pageIndex++;showFaults();$('#faultRows').scrollTop=0};
 $('#newer').onclick=()=>{pageIndex--;showFaults();$('#faultRows').scrollTop=0};
 
 function describe(e){
-  const reason={slow_connect:e.connect_ms?'建连 '+e.connect_ms+' ms':'建连慢',dial_failed:'建连失败'+(e.dial_kind&&e.dial_kind!=='unknown'?'（'+failureNames[e.dial_kind]+'）':'')}[e.reason];
   const delay=n=>n>0?n+' ms':'测速失败';
   const name=s=>(s||'').replace(/^🇺🇸\s*/,'');
-  const cause=reason?reason+'，':'';
   switch(e.state){
-    case 'ok': return [cause+'保留当前节点',name(e.current)+' · '+delay(e.delay)];
-    case 'switched': if(!e.old)return ['已切换节点',name(e.current)+' · '+delay(e.delay)]; return [cause+'已切换至 '+e.rate+' 倍节点',
+    case 'ok': return ['复测正常，保留当前节点',name(e.current)+' · '+delay(e.delay)];
+    case 'switched': if(!e.old)return ['已切换节点',name(e.current)+' · '+delay(e.delay)]; return ['已切换至 '+e.rate+' 倍节点',
       name(e.old)+' ('+delay(e.before)+') → '+name(e.current)+' ('+delay(e.delay)+')'];
-    case 'no_candidate': return [cause+'没有合格的候选节点',name(e.current)+' · '+delay(e.delay)+'，保留原节点'];
+    case 'no_candidate': return ['没有合格的候选节点',name(e.current)+' · '+delay(e.delay)+'，保留原节点'];
     case 'selection_changed':return ['节点选择已变化','本轮自动切换已取消'];
     case 'paused':return ['自动监控已暂停','当前地区未启用自动切换或配置已变化'];
     case 'controller_error':return ['控制接口异常，已停止本轮处理',e.checked||e.error];
@@ -427,7 +442,7 @@ function render(list){
     const li=document.createElement('li');
     const [title,desc]=describe(e);
     li.dataset.kind=e.state;
-    for(const [tag,text] of [['b',title],['time',stampAt(e.at)],['p',desc]]){
+    for(const [tag,text] of [['b',title],['time',stampAt(e.at)],['p',probeReason(e)],['p',desc]]){
       if(!text)continue;
       const child=document.createElement(tag);
       child.textContent=text;
@@ -436,7 +451,7 @@ function render(list){
     if(e.attempts?.length){
       const info=document.createElement('p');
       if(failedProbes(e).length)info.className='diagnosis';
-      info.textContent=e.attempts.map(probeText).join(' ｜ ');
+      info.textContent=e.attempts.map((a,i)=>(i?'备用复核 · ':'主测速 · ')+probeText(a)).join(' ｜ ');
       li.append(info);
     }
     return li;
@@ -1067,6 +1082,7 @@ function inspect(e){
   const changed=e&&e.state==='switched',index=switches.indexOf(e);
   $('#cursorTitle').textContent=e?day(e.at)+' '+clock(e.at,true)+(changed?'　切换 '+(index+1)+' / '+switches.length:'　节点测速'):'切换详情';
   $('#route').textContent=e?(changed?short(e.old)+' ('+delayText(e.before)+') → ':'')+short(e.current)+' ('+delayText(e.delay)+')':'所选时段没有记录';
+  if(e && probeReason(e))$('#route').textContent+=' · '+probeReason(e);
   if(e?.attempts?.length && failedProbes(e).length)$('#route').textContent+=' · '+e.attempts.map(probeText).join(' ｜ ');
   $('#prev').disabled=!switches.length||!e||e.at<=switches[0].at;
   $('#next').disabled=!switches.length||!e||e.at>=switches.at(-1).at;

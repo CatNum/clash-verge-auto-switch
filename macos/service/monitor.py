@@ -15,6 +15,7 @@ from urllib.parse import quote, urlencode
 
 SWITCH_MS = 500
 CONNECT_MS = 500
+COOLDOWN_SECONDS = 60
 LIMIT_MS = 500
 ROUTER = '🌐 监控地区'
 LABELS = {
@@ -246,7 +247,7 @@ def check(reason, observed_node):
             failures = {n: v for n, v in reports.items() if 'kind' in v}
             if history is not None:
                 try:
-                    history.candidates(readings, failures)
+                    history.candidates(readings, failures, reason, current, delay)
                 except OSError:
                     print("候选统计写入失败，本轮继续选点", flush=True)
             if not readings:
@@ -313,10 +314,12 @@ class History:
             with self.lock:
                 self.append(event)
 
-    def candidates(self, readings, failures):
+    def candidates(self, readings, failures, reason, current, delay):
         # 复用本轮选点的结果，不额外测速，也不纳入在用节点统计。
         with self.lock:
-            self.append(dict(at=int(time.time()), state='candidates', readings=readings, failures=failures))
+            self.append(dict(at=int(time.time()), state='candidates', readings=readings, failures=failures,
+                             reason=reason, checked=current, before=delay,
+                             candidate_reason='over_limit' if delay else 'both_failed'))
 
     def read(self, day):
         today = int(time.time()) // DAY
@@ -335,7 +338,7 @@ EVENT_LIMIT = 50
 def event_entry(data):
     # 白名单只保留监控结果，不落盘原始连接日志或访问地址。
     fields = ('at', 'state', 'reason', 'current', 'delay', 'error', 'connect_ms',
-              'attempts', 'checked', 'dial_kind')
+              'attempts', 'checked', 'dial_kind', 'cooldown_bypassed')
     item = {key: data[key] for key in fields if key in data}
     if data.get('state') == 'switched' and 'last_switch' in data:
         switch = data['last_switch']
@@ -354,7 +357,7 @@ def recent_events(previous, result):
         if previous.get('state') and previous['state'] != 'switched':
             items.insert(0, event_entry(previous))
     entry = event_entry(result)
-    if items and entry['state'] in ('disconnected', 'paused', 'controller_error'):
+    if items and not entry.get('attempts') and entry['state'] in ('disconnected', 'paused', 'controller_error'):
         if items[0]['state'] == entry['state'] and items[0].get('error') == entry.get('error'):
             return items
     return [entry] + items[:EVENT_LIMIT - 1]
@@ -377,11 +380,43 @@ def save(result):
         history.record(result['events'][0])
 
 
-def handle(reason, node, connect_ms=None, dial_kind=None):
+class Cooldown:
+    # 只由串行复测任务更新。节点名在当前订阅的各地区组间唯一。
+    def __init__(self):
+        self.node = None
+        self.until = 0
+
+    def cooling(self, node, now):
+        return bool(node and self.node == node and now < self.until)
+
+    def finish(self, result):
+        if result['state'] == 'ok':
+            self.node = result['current']
+            self.until = time.monotonic() + COOLDOWN_SECONDS
+        elif result.get('attempts'):
+            self.node = None
+
+
+def handle(reason, node, connect_ms=None, dial_kind=None, cooldown=None, worker=None):
+    started = time.monotonic()
+    if reason == 'slow_connect' and cooldown and cooldown.cooling(node, started):
+        return
+    args = (reason, node, connect_ms, dial_kind, cooldown, started)
+    # 被冷却拦下的慢连接不占用工作线程，紧随其后的拨号失败仍可触发。
+    if worker is not None:
+        return worker.submit(run_check, *args)
+    run_check(*args)
+
+
+def run_check(reason, node, connect_ms, dial_kind, cooldown, started):
     try:
         result = check(reason, node)
     except (OSError, http.client.HTTPException, KeyError, ValueError) as exc:
         result = dict(state='controller_error', error=type(exc).__name__)
+    if cooldown:
+        if reason == 'dial_failed' and cooldown.cooling(result.get('checked'), started):
+            result['cooldown_bypassed'] = True
+        cooldown.finish(result)
     if dial_kind:
         result['dial_kind'] = dial_kind
     if connect_ms is not None:
@@ -428,7 +463,7 @@ class Events:
         return None
 
 
-def listen():
+def listen(cooldown):
     info = os.stat(SOCKET, follow_symlinks=False)
     if info.st_uid != os.getuid() or not stat.S_ISSOCK(info.st_mode):
         raise OSError('unexpected socket')
@@ -450,7 +485,7 @@ def listen():
                     continue
                 if task:
                     task.result()
-                task = worker.submit(handle, *event, parse.connect_ms, parse.dial_kind)
+                task = handle(*event, parse.connect_ms, parse.dial_kind, cooldown, worker)
     finally:
         conn.close()
 
@@ -788,6 +823,23 @@ function stampAt(at){
   return date+[t.getHours(),t.getMinutes(),t.getSeconds()].map(pad).join(':');
 }
 const failureNames={timeout:'请求超时',refused:'连接被拒绝',dns:'DNS 解析失败',tls:'TLS 握手或证书异常',reset:'连接中断',network:'网络不可达',unexpected_status:'响应不符合 204 要求',controller:'本机控制接口异常',unknown:'内核未细分',legacy:'旧记录未分类'};
+function triggerText(e){
+  if(e.reason==='slow_connect')return e.connect_ms?'TCP 建连耗时 '+e.connect_ms+' ms（达到 500 ms 阈值）':'TCP 建连慢';
+  if(e.reason!=='dial_failed')return '';
+  const detail=failureNames[e.dial_kind]||failureNames.unknown;
+  return '拨号失败（'+detail+'）'+(e.cooldown_bypassed?'，跳过冷却':'');
+}
+function probeReason(e){
+  const trigger=triggerText(e);
+  if(!trigger)return '';
+  let reason='触发原因 · '+trigger;
+  if(e.state==='switched'||e.state==='no_candidate'||e.state==='candidates'){
+    const ms=e.state==='no_candidate'?e.delay:e.before;
+    if(ms>0)reason+=' ｜ 筛选原因 · 复测 '+ms+' ms 超过 500 ms';
+    else if(e.candidate_reason==='both_failed'||e.attempts?.length===2)reason+=' ｜ 筛选原因 · 主备测速均失败';
+  }
+  return reason;
+}
 function probeText(a){
   const result=a.kind?(failureNames[a.kind]||failureNames.unknown):a.ms+' ms';
   const status=a.http?' · 接口 '+a.http:'';
@@ -803,7 +855,7 @@ function failedProbes(e){
 function diagnosticRows(data,candidates,query){
   const rows=[];
   function add(e,node,a,backup){
-    if(node&&node.toLowerCase().includes(query))rows.push({at:e.at,node,a,backup});
+    if(node&&node.toLowerCase().includes(query))rows.push({at:e.at,node,a,backup,reason:probeReason(e)});
   }
   for(const e of data){
     if(candidates){
@@ -835,10 +887,10 @@ function showFaults(){
   $('#pageNumber').textContent=(pageIndex+1)+' / '+pages;
   $('#older').disabled=pageIndex+1>=pages;
   $('#newer').disabled=!pageIndex;
-  const items= faults.slice(pageIndex*size,(pageIndex+1)*size).map(({at,node,a,backup})=>{
+  const items= faults.slice(pageIndex*size,(pageIndex+1)*size).map(({at,node,a,backup,reason})=>{
     const li=document.createElement('li');
     li.dataset.kind='probe_error';
-    for(const [tag,value] of [['b',short(node)],['time',stampAt(at)],['p',probeText(a)],['p',backup?'复核 · '+probeText(backup):'']]){
+    for(const [tag,value] of [['b',short(node)],['time',stampAt(at)],['p',reason],['p',probeText(a)],['p',backup?'复核 · '+probeText(backup):'']]){
       if(value){const label=document.createElement(tag);label.textContent=value;li.append(label)}
     }
     return li;
@@ -854,15 +906,13 @@ $('#older').onclick=()=>{pageIndex++;showFaults();$('#faultRows').scrollTop=0};
 $('#newer').onclick=()=>{pageIndex--;showFaults();$('#faultRows').scrollTop=0};
 
 function describe(e){
-  const reason={slow_connect:e.connect_ms?'建连 '+e.connect_ms+' ms':'建连慢',dial_failed:'建连失败'+(e.dial_kind&&e.dial_kind!=='unknown'?'（'+failureNames[e.dial_kind]+'）':'')}[e.reason];
   const delay=n=>n>0?n+' ms':'测速失败';
   const name=s=>(s||'').replace(/^🇺🇸\s*/,'');
-  const cause=reason?reason+'，':'';
   switch(e.state){
-    case 'ok': return [cause+'保留当前节点',name(e.current)+' · '+delay(e.delay)];
-    case 'switched': if(!e.old)return ['已切换节点',name(e.current)+' · '+delay(e.delay)]; return [cause+'已切换至 '+e.rate+' 倍节点',
+    case 'ok': return ['复测正常，保留当前节点',name(e.current)+' · '+delay(e.delay)];
+    case 'switched': if(!e.old)return ['已切换节点',name(e.current)+' · '+delay(e.delay)]; return ['已切换至 '+e.rate+' 倍节点',
       name(e.old)+' ('+delay(e.before)+') → '+name(e.current)+' ('+delay(e.delay)+')'];
-    case 'no_candidate': return [cause+'没有合格的候选节点',name(e.current)+' · '+delay(e.delay)+'，保留原节点'];
+    case 'no_candidate': return ['没有合格的候选节点',name(e.current)+' · '+delay(e.delay)+'，保留原节点'];
     case 'selection_changed':return ['节点选择已变化','本轮自动切换已取消'];
     case 'paused':return ['自动监控已暂停','当前地区未启用自动切换或配置已变化'];
     case 'controller_error':return ['控制接口异常，已停止本轮处理',e.checked||e.error];
@@ -886,7 +936,7 @@ function render(list){
     const li=document.createElement('li');
     const [title,desc]=describe(e);
     li.dataset.kind=e.state;
-    for(const [tag,text] of [['b',title],['time',stampAt(e.at)],['p',desc]]){
+    for(const [tag,text] of [['b',title],['time',stampAt(e.at)],['p',probeReason(e)],['p',desc]]){
       if(!text)continue;
       const child=document.createElement(tag);
       child.textContent=text;
@@ -895,7 +945,7 @@ function render(list){
     if(e.attempts?.length){
       const info=document.createElement('p');
       if(failedProbes(e).length)info.className='diagnosis';
-      info.textContent=e.attempts.map(probeText).join(' ｜ ');
+      info.textContent=e.attempts.map((a,i)=>(i?'备用复核 · ':'主测速 · ')+probeText(a)).join(' ｜ ');
       li.append(info);
     }
     return li;
@@ -1526,6 +1576,7 @@ function inspect(e){
   const changed=e&&e.state==='switched',index=switches.indexOf(e);
   $('#cursorTitle').textContent=e?day(e.at)+' '+clock(e.at,true)+(changed?'　切换 '+(index+1)+' / '+switches.length:'　节点测速'):'切换详情';
   $('#route').textContent=e?(changed?short(e.old)+' ('+delayText(e.before)+') → ':'')+short(e.current)+' ('+delayText(e.delay)+')':'所选时段没有记录';
+  if(e && probeReason(e))$('#route').textContent+=' · '+probeReason(e);
   if(e?.attempts?.length && failedProbes(e).length)$('#route').textContent+=' · '+e.attempts.map(probeText).join(' ｜ ');
   $('#prev').disabled=!switches.length||!e||e.at<=switches[0].at;
   $('#next').disabled=!switches.length||!e||e.at>=switches.at(-1).at;
@@ -1676,9 +1727,10 @@ if __name__ == '__main__':
     previous = json.loads(STATUS.read_text()) if STATUS.exists() else {}
     history = History(STATUS.parent / 'statistics', previous.get('events', []))
     Thread(target=serve_panel, daemon=True, name='panel').start()
+    cooldown = Cooldown()
     while True:
         try:
-            listen()
+            listen(cooldown)
         except (OSError, http.client.HTTPException, ValueError, KeyError):
             pass
         save(dict(state='disconnected'))

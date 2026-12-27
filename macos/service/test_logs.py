@@ -39,3 +39,51 @@ class Tests(unittest.TestCase):
         self.assertEqual(len(self.rows()),2)
 if __name__ == "__main__":
     unittest.main()
+
+
+class CooldownTests(unittest.TestCase):
+    def test_exact_window_and_dial_bypass(self):
+        gate = m.Cooldown()
+        now = [100.]
+        def response(reason, node):
+            # 复测耗时 2 秒，冷却从结果返回开始。
+            now[0] += 2
+            return dict(state='ok', current='A', checked='A', delay=500, attempts=[dict(ms=500)])
+        with patch.object(m.time, 'monotonic', side_effect=lambda:now[0]), \
+             patch.object(m,'check',side_effect=response) as probe, patch.object(m,'save') as save:
+            m.handle('slow_connect','A',1132,None,gate)
+            self.assertEqual(gate.until,162)
+            self.assertEqual(save.call_args.args[0]['connect_ms'],1132)
+            now[0]=161.999
+            m.handle('slow_connect','A',501,None,gate)
+            self.assertEqual((probe.call_count,save.call_count),(1,1))
+            self.assertFalse(gate.cooling('B',now[0]))
+            now[0]=162
+            m.handle('slow_connect','A',500,None,gate)
+            self.assertEqual(probe.call_count,2)
+            now[0]=165
+            m.handle('dial_failed',None,None,'timeout',gate)
+            self.assertEqual(probe.call_count,3)
+            self.assertEqual(gate.until,227)
+            row=m.event_entry(dict(save.call_args.args[0],at=167))
+            self.assertTrue(row['cooldown_bypassed'])
+            self.assertEqual((row['reason'],row['dial_kind']),('dial_failed','timeout'))
+            now[0]=226
+            m.handle('slow_connect','A',501,None,gate)
+            self.assertEqual(probe.call_count,3)
+
+    def test_backup_success_and_no_cooldown_after_failed_retest(self):
+        gate=m.Cooldown()
+        group=dict(region='US',now='A',all=['A'])
+        with patch.object(m,'active',return_value=group),patch.object(m,'save') as save, \
+             patch.object(m,'test',side_effect=[None,200,601,650]) as probe:
+            m.handle('slow_connect','A',600,None,gate)
+            self.assertTrue(gate.cooling('A',m.time.monotonic()))
+            m.handle('dial_failed',None,None,'refused',gate)
+            self.assertEqual(save.call_args.args[0]['state'],'no_candidate')
+            self.assertFalse(gate.cooling('A',m.time.monotonic()))
+            m.handle('slow_connect','A',590,None,gate)
+            self.assertEqual(probe.call_count,4)
+
+
+if __name__ == "__main__":unittest.main()

@@ -9,7 +9,7 @@
 3. [运行实例](#运行实例)
 4. [手动安装与配置](docs/setup.md)
 5. [macOS 安装](macos/README.md)
-6. [Windows x64 下载](https://github.com/CatNum/clash-verge-us-monitor/releases/download/v1.3.1/Clash-US-Windows-x64-v1.3.1.zip)
+6. [Windows x64 下载](https://github.com/CatNum/clash-verge-us-monitor/releases/download/v1.3.2/Clash-US-Windows-x64-v1.3.2.zip)
 7. [打开本机面板](http://127.0.0.1:17896/)
 8. [切换规则与异常排查](docs/switching.md)
 9. [节点稳定性对比](docs/statistics.md)
@@ -62,7 +62,7 @@ Agent 会按需启动客户端、选用合适的订阅并切到规则模式。�
 
 ## 运行实例
 
-只在所选地区节点连接慢或拨号失败时复测，**不做周期测速**。需要换节点时优先选低倍率节点，本机面板会记录切换原因和前后延迟。
+只在慢建连或拨号失败时复测，**不做周期测速**。复测正常后，同一节点 60 秒内不再因慢建连复测，拨号失败仍可触发。点击图中任意测速点可查看触发原因。
 
 以下截图来自实际监控页面，使用模拟数据。若图片加载失败，可[下载仓库 ZIP](https://github.com/CatNum/clash-verge-us-monitor/archive/refs/heads/main.zip)，解压后打开 `docs/screenshots/`。
 

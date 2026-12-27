@@ -39,6 +39,9 @@ class HistoryTests(unittest.TestCase):
         rows = [json.loads(line) for line in h.read(self.day).splitlines()]
         self.assertEqual(len(rows), 2)
         self.assertEqual(rows[1]['state'], 'candidates')
+        self.assertEqual(rows[1]['reason'], 'slow_connect')
+        self.assertEqual(rows[1]['candidate_reason'], 'over_limit')
+        self.assertEqual(rows[1]['before'], 540)
         self.assertEqual(rows[1]['readings'], {'B': None, 'C': 270, 'D': 199})
 
     def test_prune_and_validate(self):

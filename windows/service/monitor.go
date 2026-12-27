@@ -22,13 +22,34 @@ const (
 	testURL          = "https://www.gstatic.com/generate_204"
 	switchMS         = 500
 	connectThreshold = 500 * time.Millisecond
+	cooldownDuration = time.Minute
 	batchSize        = 8
 	limit            = 500
 )
 
+// Only the single in-flight check reads and updates this state.
+type cooldown struct {
+	node  string
+	until time.Time
+}
+
+func (d cooldown) cooling(node string, now time.Time) bool {
+	return node != "" && d.node == node && now.Before(d.until)
+}
+
+func (d *cooldown) finish(e entry, now time.Time) {
+	if e.State == "ok" {
+		d.node = e.Current
+		d.until = now.Add(cooldownDuration)
+	} else if len(e.Attempts) > 0 {
+		*d = cooldown{}
+	}
+}
+
 type controller struct {
-	client *http.Client
-	panel  *panel
+	cooldown cooldown
+	client   *http.Client
+	panel    *panel
 }
 
 var errPaused = errors.New("已暂停，请在当前地区节点组选择自动故障转移")
@@ -218,7 +239,7 @@ func measureBatch(names []string, test func(string) attempt) []result {
 	return output
 }
 
-func choose(nodes []string, current string, test func(string) attempt, unchanged func() bool, archive *history) (result, error) {
+func choose(nodes []string, current string, test func(string) attempt, unchanged func() bool, record func([]result)) (result, error) {
 	tiers := map[float64][]string{}
 	var keys []float64
 	for _, n := range nodes {
@@ -239,7 +260,9 @@ func choose(nodes []string, current string, test func(string) attempt, unchanged
 			}
 			names := tiers[k][start:min(start+batchSize, len(tiers[k]))]
 			output := measureBatch(names, test)
-			archive.candidates(output)
+			if record != nil {
+				record(output)
+			}
 			var best result
 			measured := false
 			for _, item := range output {
@@ -262,6 +285,7 @@ func choose(nodes []string, current string, test func(string) attempt, unchanged
 }
 
 func (c *controller) check(node string, connectMS int64, dialKind string) (err error) {
+	started := time.Now()
 	event := entry{DialKind: dialKind, Reason: "slow_connect", ConnectMS: connectMS, State: "selection_changed"}
 	if node == "" {
 		event.Reason = "dial_failed"
@@ -279,6 +303,7 @@ func (c *controller) check(node string, connectMS int64, dialKind string) (err e
 				event.State = "controller_error"
 			}
 		}
+		c.cooldown.finish(event, time.Now())
 		if c.panel != nil {
 			c.panel.record(event)
 		}
@@ -296,6 +321,7 @@ func (c *controller) check(node string, connectMS int64, dialKind string) (err e
 	}
 	auto := g.region.auto()
 	event.Checked = g.Now
+	event.CooldownBypassed = node == "" && c.cooldown.cooling(g.Now, started)
 	for _, endpoint := range []string{testURL, backupURL} {
 		a := c.measure(g.region, auto, endpoint)
 		event.Attempts = append(event.Attempts, a)
@@ -318,11 +344,12 @@ func (c *controller) check(node string, connectMS int64, dialKind string) (err e
 		return nil
 	}
 	log.Printf("%s 测速 %d ms（0 表示失败），筛选候选", g.Now, ms)
-	var archive *history
-	if c.panel != nil {
-		archive = c.panel.history
+	record := func(output []result) {
+		if c.panel != nil {
+			c.panel.history.candidates(output, event)
+		}
 	}
-	best, err := choose(g.All, g.Now, func(n string) attempt { return c.measure(g.region, n, testURL) }, unchanged, archive)
+	best, err := choose(g.All, g.Now, func(n string) attempt { return c.measure(g.region, n, testURL) }, unchanged, record)
 	if err != nil {
 		return err
 	}
@@ -442,6 +469,11 @@ func (c *controller) listen() error {
 		}
 		select {
 		case busy <- struct{}{}:
+			// 取得独占权后再读冷却状态，跳过的慢连接不启动测速任务。
+			if c.cooldown.cooling(node, now) {
+				<-busy
+				continue
+			}
 			connectMS, dialKind := times.connectMS, times.dialKind
 			wg.Add(1)
 			go func() {

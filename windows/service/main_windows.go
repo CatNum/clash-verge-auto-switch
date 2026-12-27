@@ -72,7 +72,7 @@ func main() {
 	p := newPanel(logFile())
 	go p.serve()
 	c := controller{panel: p}
-	log.Print("US Monitor  |  仅建连 ≥ 500 ms 或拨号失败时复测，复测 > 500 ms 或主备均失败时筛选，候选 ≤ 500 ms。后台运行，监控页 http://127.0.0.1:17896/ 。")
+	log.Print("US Monitor  |  建连 ≥ 500 ms 时复测，复测正常后同节点冷却 60 秒，拨号失败不受冷却限制，复测 > 500 ms 或主备均失败时筛选，候选 ≤ 500 ms。后台运行，监控页 http://127.0.0.1:17896/ 。")
 	for {
 		if err := c.run(); err != nil {
 			if errors.Is(err, errPaused) {
