@@ -19,7 +19,7 @@
 本机已安装 Clash Verge Rev 并导入含美国节点的订阅后，把下面这句话发给能操作本机的 AI Agent。无需提供订阅链接或密码。
 
 ```text
-帮我安装并自动配置 https://github.com/CatNum/clash-verge-us-monitor 这个项目，安装后用三步说明如何在 Clash Verge Rev 中自动切换和手动选点，不介绍数据统计。
+帮我安装并自动配置 https://github.com/CatNum/clash-verge-us-monitor 这个项目，安装完成后直接展示仓库里的选点标注图，只教我在 Clash Verge Rev 中自动切换和手动选点，不介绍数据统计。
 ```
 
 Agent 会按需启动客户端、选用合适的订阅并切到规则模式。优先沿用当前订阅，有多个合适的备选时再请你选择。
@@ -30,9 +30,11 @@ Agent 会按需启动客户端、选用合适的订阅并切到规则模式。�
 
 ## 安装后如何选节点
 
-1. 打开 Clash Verge Rev，保持「规则」模式，在首页「当前节点」卡片的「代理组」中选择 **🇺🇸 美国节点**。
-2. **自动切换（推荐）**　在下方「节点」中选择 **♻️ 美国自动故障转移**。如果已选中，保持不变即可。
-3. **手动固定**　在同一「节点」列表中选择具体节点，自动切换会暂停。想恢复时，重新选择 **♻️ 美国自动故障转移**。
+打开 Clash Verge Rev，保持「规则」模式，在首页找到「当前节点」。如果两个选项已经和图中一致，自动切换已启用，无需再点。
+
+[![选点图解。① 代理组选「🇺🇸 美国节点」。② 节点选「♻️ 美国自动故障转移」。③ 选择具体节点会暂停自动切换，重新选择自动项即可恢复。](https://cdn.jsdelivr.net/gh/CatNum/clash-verge-us-monitor@f898375b7d84253cf72e7234dbcf5e0edaff76d5/docs/screenshots/node-selection.png)](docs/screenshots/node-selection.png)
+
+[查看标注原图](docs/screenshots/node-selection.png) · 首页没有「当前节点」卡片时，可在「代理」页展开「🇺🇸 美国节点」组进行选择。
 
 ## 运行实例
 

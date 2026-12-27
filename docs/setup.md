@@ -48,7 +48,11 @@ node setup.cjs verify
 
 ## 3. 在 Clash Verge Rev 中选节点
 
-按[首页的选点步骤](../README.md#安装后如何选节点)选择自动切换或手动固定。也可以在「代理」页展开「🇺🇸 美国节点」组，点击「♻️ 美国自动故障转移」或具体节点。选择仅影响分流到该组的流量。
+保持「规则」模式，在首页「当前节点」卡片中按图选择。选择仅影响分流到该组的流量。
+
+[![代理组选「🇺🇸 美国节点」，节点选「♻️ 美国自动故障转移」。选择具体节点会暂停自动切换，选回自动项即可恢复。](https://cdn.jsdelivr.net/gh/CatNum/clash-verge-us-monitor@f898375b7d84253cf72e7234dbcf5e0edaff76d5/docs/screenshots/node-selection.png)](screenshots/node-selection.png)
+
+也可以在「代理」页展开「🇺🇸 美国节点」组，点击「♻️ 美国自动故障转移」或具体节点。
 
 ## 工具如何识别订阅
 
