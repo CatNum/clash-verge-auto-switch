@@ -19,9 +19,6 @@ import (
 )
 
 const (
-	parent           = "🇺🇸 美国节点"
-	auto             = "♻️ 美国自动故障转移"
-	provider         = "US-OnDemand"
 	testURL          = "https://www.gstatic.com/generate_204"
 	switchMS         = 500
 	connectThreshold = 500 * time.Millisecond
@@ -34,11 +31,12 @@ type controller struct {
 	panel  *panel
 }
 
-var errPaused = errors.New("已暂停，请在美国节点组选择美国自动故障转移")
+var errPaused = errors.New("已暂停，请在当前地区节点组选择自动故障转移")
 var errChanged = errors.New("选择已变化，取消切换")
 var errEmpty = errors.New("没有测得合格候选，保留当前节点")
 
 type group struct {
+	region             region
 	Now, Type, TestURL string
 	All                []string
 	Extra              map[string]struct{ Alive bool }
@@ -86,8 +84,14 @@ type status int
 func (s status) Error() string { return fmt.Sprintf("控制接口 HTTP %d", s) }
 func (c controller) active() (group, error) {
 	var selector, g group
+	r, err := c.currentRegion()
+	if err != nil {
+		return g, err
+	}
+	g.region = r
+	parent, auto := r.parent(), r.auto()
 	if err := c.call(path(parent), "", &selector); err != nil {
-		return g, fmt.Errorf("请检查订阅扩展脚本和美国节点组，%w", err)
+		return g, fmt.Errorf("请检查订阅扩展脚本和地区节点组，%w", err)
 	}
 	if selector.Now != auto {
 		return g, errPaused
@@ -96,7 +100,7 @@ func (c controller) active() (group, error) {
 		return g, err
 	}
 	if g.Type != "Fallback" || g.TestURL != testURL || !slices.Contains(g.All, g.Now) {
-		return g, errors.New("美国自动组设置与脚本不匹配，请检查 profile.js")
+		return g, errors.New("地区自动组设置与脚本不匹配，请检查 profile.js")
 	}
 	return g, nil
 }
@@ -138,7 +142,8 @@ type probeFailure struct {
 
 func (e probeFailure) Error() string { return e.kind }
 
-func (c controller) measure(n, endpoint string) (a attempt) {
+func (c controller) measure(r region, n, endpoint string) (a attempt) {
+	auto, provider := r.auto(), r.provider()
 	start := time.Now()
 	defer func() { a.Elapsed = time.Since(start).Milliseconds() }()
 	a.Target = "gstatic"
@@ -287,11 +292,12 @@ func (c *controller) check(node string, connectMS int64, dialKind string) (err e
 	}
 	unchanged := func() bool {
 		live, e := c.active()
-		return e == nil && live.Now == g.Now && slices.Equal(live.All, g.All)
+		return e == nil && live.region == g.region && live.Now == g.Now && slices.Equal(live.All, g.All)
 	}
+	auto := g.region.auto()
 	event.Checked = g.Now
 	for _, endpoint := range []string{testURL, backupURL} {
-		a := c.measure(auto, endpoint)
+		a := c.measure(g.region, auto, endpoint)
 		event.Attempts = append(event.Attempts, a)
 		if a.Kind == "controller" {
 			return errors.New("本机测速接口不可用")
@@ -316,7 +322,7 @@ func (c *controller) check(node string, connectMS int64, dialKind string) (err e
 	if c.panel != nil {
 		archive = c.panel.history
 	}
-	best, err := choose(g.All, g.Now, func(n string) attempt { return c.measure(n, testURL) }, unchanged, archive)
+	best, err := choose(g.All, g.Now, func(n string) attempt { return c.measure(g.region, n, testURL) }, unchanged, archive)
 	if err != nil {
 		return err
 	}
@@ -330,7 +336,7 @@ func (c *controller) check(node string, connectMS int64, dialKind string) (err e
 	if err != nil {
 		return err
 	}
-	if live.Now != best.name {
+	if live.region != g.region || live.Now != best.name {
 		return errors.New("未确认切换结果")
 	}
 	event.State = "switched"
@@ -342,6 +348,14 @@ func (c *controller) check(node string, connectMS int64, dialKind string) (err e
 	log.Printf("已切换到 %s，%d ms", best.name, best.ms)
 	return nil
 }
+
+var eventGroups = func() []string {
+	names := []string{router}
+	for _, r := range regions {
+		names = append(names, r.parent(), r.auto())
+	}
+	return names
+}()
 
 type starts struct {
 	dialKind  string
@@ -369,7 +383,7 @@ func (times *starts) event(s string, now time.Time) (string, bool) {
 		}
 		return "", false
 	}
-	if strings.HasPrefix(s, "[TCP] dial "+parent+" ") || strings.HasPrefix(s, "[TCP] dial "+auto+" ") {
+	if strings.HasPrefix(s, "[TCP] dial ") && slices.ContainsFunc(eventGroups, func(name string) bool { return strings.HasPrefix(s, "[TCP] dial "+name+" ") }) {
 		_, detail, _ := strings.Cut(s, " error: ")
 		times.dialKind = category(detail)
 		return "", true
@@ -381,7 +395,7 @@ func (times *starts) event(s string, now time.Time) (string, bool) {
 	src, _, _ := strings.Cut(fields[1], "(")
 	t, found := m[src]
 	delete(m, src)
-	for _, name := range []string{parent, auto} {
+	for _, name := range eventGroups {
 		if _, n, ok := strings.Cut(s, " using "+name+"["); ok && strings.HasSuffix(n, "]") {
 			if !found || now.Sub(t) < connectThreshold || now.Sub(t) > time.Minute {
 				return "", false
@@ -394,11 +408,15 @@ func (times *starts) event(s string, now time.Time) (string, bool) {
 }
 func (c *controller) listen() error {
 	g, err := c.active()
-	if err != nil {
+	if err != nil && !errors.Is(err, errPaused) {
 		return err
 	}
 	c.panel.record(entry{State: "listening"})
-	log.Printf("美国组就绪，当前 %s，共 %d 个节点。监听连接事件中，无定时测速。", g.Now, len(g.All))
+	if err == nil {
+		log.Printf("%s 节点就绪，共 %d 个节点。监听连接事件中，无定时测速。", g.region.Label, len(g.All))
+	} else {
+		log.Print("当前地区未启用自动切换，保留手动选择。")
+	}
 	res, err := c.client.Get("http://localhost/logs?level=debug")
 	if err != nil {
 		return err

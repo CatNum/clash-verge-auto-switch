@@ -87,13 +87,14 @@ test('不执行本机脚本，不泄漏订阅内容，不允许写入全局或�
 });
 test('运行态校验仅在明确 select 时切换本项目父组',async()=>{
   const names=['US 1','美国02'], parent='🇺🇸 美国节点', auto='♻️ 美国自动故障转移';
-  const plan={result:{names,group:'Proxy'},report:{}};
+  const plan={result:{names,group:'Proxy',regions:[{names,parent,auto,code:'US',provider:'US-OnDemand'}]},report:{}};
   const state={
     '/configs':{mode:'rule'},
+    ['/proxies/'+encodeURIComponent('🌐 监控地区')]:{type:'Selector',all:[parent],now:parent},
     ['/proxies/'+encodeURIComponent(parent)]:{type:'Selector',all:[auto,...names],now:names[0]},
     ['/proxies/'+encodeURIComponent(auto)]:{type:'Fallback',all:names,now:names[0],testUrl:'https://www.gstatic.com/generate_204'},
     '/providers/proxies/US-OnDemand':{proxies:names.map(name=>({name}))},
-    '/rules':{rules:[{proxy:parent}]}
+    '/rules':{rules:[{proxy:'🌐 监控地区'}]}
   };
   const writes=[];
   async function call(url,target) {
@@ -111,7 +112,7 @@ test('运行态校验仅在明确 select 时切换本项目父组',async()=>{
 test('缺少节点、冲突、选组不明时不改变配置',()=>{
   const make=()=>({proxies:[{name:'US01'}],'proxy-groups':[{name:'A',type:'select'},{name:'B',type:'select'}],
     rules:['DOMAIN,test.invalid,A','MATCH,DIRECT']});
-  for (const patch of [{},{proxies:[{name:'SG'}],rules:['MATCH,A']},
+  for (const patch of [{},{proxies:[{name:'other'}],rules:['MATCH,A']},
     {'proxy-providers':{'US-OnDemand':{}},rules:['MATCH,A']},
     {proxies:[], 'proxy-providers':{external:{type:'http'}},rules:['MATCH,A']},
     {proxies:[{name:'US01'},{name:'US01'}],rules:['MATCH,A']}]){
@@ -153,7 +154,7 @@ test('代理主组与兜底组分离，保留原有分流',()=>{
     'proxy-groups':[{type:'select',name:'🚀 节点选择'},{type:'select',name:'漏网之鱼'}],
     rules:['DOMAIN,site.invalid,🚀 节点选择','MATCH,漏网之鱼']},{});
   assert.equal(plan.group,'🚀 节点选择');
-  assert.deepEqual(plan.config.rules,['DOMAIN,site.invalid,🇺🇸 美国节点','MATCH,漏网之鱼']);
+  assert.deepEqual(plan.config.rules,['DOMAIN,site.invalid,🌐 监控地区','MATCH,漏网之鱼']);
 });
 
 const {discover,configure} = require('./setup.cjs');
@@ -167,7 +168,7 @@ function savedProfiles(t, current = 'other', otherMatches = false) {
   index.items.push({uid:'otherJS',type:'script',file:'other.js'});
   fs.writeFileSync(path.join(root,'profiles','other.js'),'');
   const data = fs.readFileSync(source,'utf8');
-  fs.writeFileSync(path.join(root,'profiles','other.yaml'),otherMatches ? data : data.replaceAll('US01','SG').replace('美国 02','JP'));
+  fs.writeFileSync(path.join(root,'profiles','other.yaml'),otherMatches ? data : data.replaceAll('US01','other-a').replace('美国 02','other-b'));
   fs.writeFileSync(manifest,yaml.dump(index).replaceAll('\n','\r\n'));
   const config = path.join(root,'config.yaml');
   fs.writeFileSync(config,'# settings\r\nmode: global # old\r\nmixed-port: 7891\r\ntun:\r\n  enable: true\r\n');
@@ -215,11 +216,12 @@ test('关闭时切换唯一订阅、保存规则模式、启动并验证，重�
   const parent='🇺🇸 美国节点', auto='♻️ 美国自动故障转移', names=['US01','美国 02'];
   const state = {
     '/configs':{mode:'rule','mixed-port':7891},
-    '/proxies':{proxies:{[parent]:{}}},
+    '/proxies':{proxies:{['🌐 监控地区']:{},[parent]:{}}},
+    ['/proxies/'+encodeURIComponent('🌐 监控地区')]:{type:'Selector',all:[parent],now:parent},
     ['/proxies/'+encodeURIComponent(parent)]:{type:'Selector',all:[auto,...names],now:auto},
     ['/proxies/'+encodeURIComponent(auto)]:{type:'Fallback',all:names,now:names[0],testUrl:'https://www.gstatic.com/generate_204'},
     '/providers/proxies/US-OnDemand':{proxies:names.map(name=>({name}))},
-    '/rules':{rules:[{proxy:parent}]}
+    '/rules':{rules:[{proxy:'🌐 监控地区'}]}
   };
   let starts = 0;
   const desktop = {

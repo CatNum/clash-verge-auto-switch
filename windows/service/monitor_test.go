@@ -86,6 +86,8 @@ func TestController(t *testing.T) {
 			defer mu.Unlock()
 			p := r.URL.Path
 			switch {
+			case p == "/proxies/"+router:
+				json.NewEncoder(w).Encode(group{Now: parent})
 			case p == "/proxies/"+parent:
 				json.NewEncoder(w).Encode(group{Now: auto})
 			case p == "/proxies/"+auto && r.Method == "PUT":

@@ -1,8 +1,8 @@
-# macOS 恢复
+# macOS 安装与恢复
 
 1. 在 Clash Verge Rev 中开启服务模式，按[配置指南](../docs/setup.md)适配并验证当前订阅，安装成功后无需再次粘贴脚本。监控读取当前用户的 `/var/run/clash-verge-service/users/<uid>/verge-mihomo.sock`。
 2. 保证 `/usr/bin/python3` 可用。以当前登录用户执行 `bash install.sh`，无需 sudo。脚本使用本机用户路径生成 plist，原有监控程序和启动项会先备份到监控目录下的 `backup`。
-3. 执行 `launchctl print "gui/$(id -u)/local.v2free1.us-monitor"` 查看运行状态，然后打开 [监控页](http://127.0.0.1:17896/)。关闭页面不影响后台监控。
+3. 执行 `launchctl print "gui/$(id -u)/local.v2free1.us-monitor"` 查看运行状态，然后打开 [监控页](http://127.0.0.1:17896/)。在页面顶部选择「出口地区」并点「应用地区」。关闭页面不影响后台监控。
 
 程序及本地事件位于 `~/Library/Application Support/io.github.clash-verge-rev.clash-verge-rev/us-monitor/`。订阅更新无需重新安装监控。
 

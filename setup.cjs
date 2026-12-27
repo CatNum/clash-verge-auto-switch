@@ -13,11 +13,14 @@ const yaml = require('js-yaml');
 const adapt = require('./macos/clash-verge/profile.js');
 
 const APP = 'io.github.clash-verge-rev.clash-verge-rev';
+const ROUTER = '🌐 监控地区';
 const PARENT = '🇺🇸 美国节点', AUTO = '♻️ 美国自动故障转移', PROVIDER = 'US-OnDemand';
 const digest = value => createHash('sha256').update(value).digest('hex');
 const normalize = text => text.replace(/\r\n/g, '\n').trim();
 // Normalized profile.js shipped through v1.1.1. Never replace a modified copy by hash.
 const legacy = '754b2b09a9eaca5e028bed32ecd4d084a3a92b07cbf715dcca857d5989c84097';
+// v1.2.0 独立脚本，保留托管脚本中的用户逻辑。
+const singleRegion = 'fc5155363d832488894fe2a50f93ef4b591835d80e1b56c45af1c89fea0b224c';
 const bundled = fs.readFileSync(require.resolve('./macos/clash-verge/profile.js'), 'utf8');
 const marker = '// US-Monitor managed v1 ';
 const begin = '// US-Monitor original begin\n', end = '\n// US-Monitor original end';
@@ -78,7 +81,7 @@ function unpack(text) {
       options:JSON.parse(body.slice(3, body.indexOf('\n')))};
   }
   const clean = normalize(text);
-  if (digest(clean) === legacy || clean === normalize(bundled)) return {kind:'upgrade', original:''};
+  if ([legacy,singleRegion].includes(digest(clean)) || clean === normalize(bundled)) return {kind:'upgrade', original:''};
   check(!text.includes(marker) && !text.includes(begin) && !text.includes(end) &&
     !text.includes(PROVIDER) && !text.includes(AUTO), '旧脚本含监控逻辑或冲突标记，未叠加第二套配置。');
   check(!clean || /\bfunction\s+main\s*\(|\b(?:const|let|var)\s+main\s*=/.test(text),
@@ -95,7 +98,7 @@ function compose(original, options) {
     begin + original + end,
     original.trim() ? '    return main;' : '    return value => value;',
     '  })();',
-    '  return usMonitor(previous(config, profileName), ' + settings + ').config;',
+    '  return usMonitor(previous(config, profileName), Object.assign({installed:true}, ' + settings + ')).config;',
     '}', ''
   ].join('\n');
   try { new vm.Script(body); }
@@ -112,6 +115,7 @@ function plan(root, active, overrides) {
   const verge = path.join(root, 'verge.yaml');
   const settings = fs.existsSync(verge) ? readYaml(verge) : {};
   return {next, options, result, report:{
+    regions:result.regions.map(r => ({code:r.code, label:r.label, nodes:r.names.length})),
     script:prior.kind, nodes:result.names.length, redirectedRules:result.changed,
     changed:next !== active.text,
     clientAutoDelay:typeof settings.enable_auto_delay_detection === 'boolean' ? settings.enable_auto_delay_detection : null,
@@ -120,7 +124,7 @@ function plan(root, active, overrides) {
 }
 function discover(root, overrides, profile) {
   const file = path.join(root,'profiles.yaml');
-  check(fs.existsSync(file), '尚无本地订阅，请在 Clash Verge Rev 中导入含美国节点的订阅。');
+  check(fs.existsSync(file), '尚无本地订阅，请在 Clash Verge Rev 中导入含可识别地区节点的订阅。');
   const raw = regular(file);
   const index = parseYaml(raw);
   const profiles = (index.items || []).filter(i => ['remote','local'].includes(i.type) && typeof i.uid === 'string' && i.uid);
@@ -142,7 +146,7 @@ function discover(root, overrides, profile) {
     try { selected = candidate(profiles[position-1]); }
     catch (error) {
       // 不因用户修改了扩展或主组歧义而擅自切换订阅。
-      const unavailable = error instanceof SetupError && /^(未识别到可用美国节点|没有可直接读取的节点)/.test(error.message);
+      const unavailable = error instanceof SetupError && /^(未识别到可用地区节点|没有可直接读取的节点)/.test(error.message);
       if (!unavailable && error.code !== 'ENOENT') throw error;
     }
   }
@@ -155,7 +159,7 @@ function discover(root, overrides, profile) {
         if (!(error instanceof SetupError) && error.code !== 'ENOENT') throw error;
       }
     }
-    check(choices.length, '没有可自动配置的订阅。请在本机导入含美国节点的订阅，或检查节点标记、主组和专属扩展。');
+    check(choices.length, '没有可自动配置的订阅。请在本机导入含可识别地区节点的订阅，或检查节点标记、主组和专属扩展。');
     check(choices.length === 1, '有多个合适的订阅，请用 --profile 指定编号：' + JSON.stringify(choices.map(c => c.info)));
     selected = choices[0];
   }
@@ -338,23 +342,27 @@ async function verify(planned, call, select = false) {
   const proxy = name => '/proxies/' + encodeURIComponent(name);
   const config = await call('/configs');
   check(config.mode?.toLowerCase() === 'rule', '当前内核不是规则模式，未更改模式。');
-  const parent = await call(proxy(PARENT));
-  const auto = await call(proxy(AUTO));
-  const provider = await call('/providers/proxies/' + PROVIDER);
+  const router = await call(proxy(ROUTER));
+  const region = planned.result.regions.find(r => r.parent === router.now);
+  check(router.type === 'Selector' && region && planned.result.regions.every(r=>router.all.includes(r.parent)),
+    '当前地区没有可用节点或地区配置已变化，请在监控页选择可用地区。');
+  const {parent:selectorName,auto:autoName,provider:providerName,names} = region;
+  const parent = await call(proxy(selectorName));
+  const auto = await call(proxy(autoName));
+  const provider = await call('/providers/proxies/' + providerName);
   const rules = await call('/rules');
-  const names = planned.result.names;
   const matches = list => Array.isArray(list) && names.length === list.length &&
     names.every((name,i) => list[i] === name);
-  check(parent.type === 'Selector' && parent.all?.[0] === AUTO && matches(parent.all.slice(1)) &&
+  check(parent.type === 'Selector' && parent.all?.[0] === autoName && matches(parent.all.slice(1)) &&
     auto.type === 'Fallback' && auto.testUrl === 'https://www.gstatic.com/generate_204' &&
     names.includes(auto.now) && matches(auto.all) && matches(provider.proxies?.map(p => p.name)),
     '运行中的组或节点与预检不一致，请检查扩展顺序并重新激活该订阅。');
-  const redirected = rules.rules.filter(r => r.proxy === PARENT).length;
+  const redirected = rules.rules.filter(r => r.proxy === ROUTER).length;
   check(redirected > 0 && !rules.rules.some(r => r.proxy === planned.result.group),
     '分流规则尚未生效或有其他扩展覆盖了目标，请核对当前订阅。');
-  if (select && parent.now !== AUTO) await call(proxy(PARENT), AUTO);
-  check((select ? await call(proxy(PARENT)) : parent).now === AUTO, '美国节点组当前为手动选择，未自动接管。');
-  return {verified:true, nodes:names.length, redirectedRules:redirected,
+  if (select && parent.now !== autoName) await call(proxy(selectorName), autoName);
+  check((select ? await call(proxy(selectorName)) : parent).now === autoName, '当前地区已手动选点，未自动接管。');
+  return {verified:true, region:region.code, nodes:names.length, needsMultipleNodes:names.length < 2, redirectedRules:redirected,
     unifiedDelay:config['unified-delay'] ?? null, clientAutoDelay:planned.report.clientAutoDelay};
 }
 
@@ -372,7 +380,13 @@ async function activate(root, active, planned, call) {
   check(savedRule(root) && currentConfig.mode?.toLowerCase() === 'rule' &&
     currentConfig['mixed-port'] === runtime['mixed-port'], '运行模式或端口不一致，请通过客户端重新激活订阅。');
   const groups = await call('/proxies');
-  if (groups.proxies[PARENT]) return verify(planned,call);
+  if (groups.proxies[ROUTER]) return verify(planned,call);
+  const legacyGroup = groups.proxies[PARENT];
+  if (legacyGroup) {
+    check(legacyGroup.type === 'Selector' && legacyGroup.now === AUTO &&
+      groups.proxies[AUTO]?.type === 'Fallback' && planned.result.regions.some(r => r.code === 'US'),
+      '旧版美国组处于手动模式或配置不匹配，未自动接管。');
+  }
   const rules = await call('/rules');
   const ruleTargets = runtime.rules.map(rule => {
     const parts = rule.split(',').map(t => t.trim());
@@ -383,9 +397,23 @@ async function activate(root, active, planned, call) {
   // GUI 切换模式只更新 config.yaml 和内核，生成文件仍可能保存旧模式。
   const restoreData = runtime.mode?.toLowerCase() === 'rule' ? null : JSON.stringify({...runtime,mode:'rule'});
   runtime.mode = 'rule';
+  // 旧版已生成的配置只含美国组，先在临时副本中还原原主组，再交给新扩展。
+  if (legacyGroup && runtime['proxy-groups'].some(g => g.name === PARENT)) {
+    const old = runtime['proxy-groups'].find(g=>g.name===AUTO);
+    check(old?.type === 'fallback' && old.use?.[0] === PROVIDER &&
+      runtime['proxy-providers']?.[PROVIDER]?.type === 'inline', '旧版组结构不匹配，已停止。');
+    runtime['proxy-groups'] = runtime['proxy-groups'].filter(g => ![PARENT,AUTO].includes(g.name));
+    delete runtime['proxy-providers'][PROVIDER];
+    runtime.rules = runtime.rules.map(rule => {
+      const parts = rule.split(',');
+      const i = parts.length - (parts.at(-1).trim().toLowerCase()==='no-resolve'?2:1);
+      if (parts[i]?.trim() === PARENT) parts[i] = planned.result.group;
+      return parts.join(',');
+    });
+  }
   const preview = adapt(runtime,planned.options);
   check(!preview.reason && preview.group === planned.result.group && groups.proxies[preview.group] &&
-    JSON.stringify(preview.names) === JSON.stringify(planned.result.names),
+    isDeepStrictEqual(preview.regions.map(r=>[r.code,r.names]),planned.result.regions.map(r=>[r.code,r.names])),
     '生成配置与当前订阅预检不一致，请通过客户端重新激活订阅。');
   const assertCurrent = () => {
     const live = current(root);
@@ -401,6 +429,15 @@ async function activate(root, active, planned, call) {
     try {
       await call('/configs',temp);
       const state = await verify(planned,call);
+      const previous = groups.proxies[AUTO]?.now;
+      if (legacyGroup && previous && state.region === 'US' &&
+          planned.result.regions.find(r=>r.code==='US').names.includes(previous)) {
+        const endpoint = '/proxies/' + encodeURIComponent(AUTO);
+        if ((await call(endpoint)).now !== previous) {
+          await call(endpoint,previous);
+          check((await call(endpoint)).now === previous, '未能保留原节点。');
+        }
+      }
       return {...state, activated:true};
     } catch (error) {
       assertCurrent();

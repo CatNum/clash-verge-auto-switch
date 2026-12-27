@@ -58,6 +58,8 @@ func TestReadOnly(t *testing.T) {
 			t.Error("unexpected write")
 		}
 		switch r.URL.Path {
+		case "/proxies/" + router:
+			json.NewEncoder(w).Encode(group{Now: parent})
 		case "/proxies/" + parent:
 			json.NewEncoder(w).Encode(group{Now: auto})
 		case "/proxies/" + auto:

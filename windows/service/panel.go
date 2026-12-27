@@ -37,11 +37,12 @@ type entry struct {
 }
 
 type panel struct {
-	history *history
-	mu      sync.Mutex
-	events  []entry
-	file    string
-	client  *http.Client
+	regionMu sync.Mutex
+	history  *history
+	mu       sync.Mutex
+	events   []entry
+	file     string
+	client   *http.Client
 }
 
 func newPanel(file string) *panel {
@@ -97,6 +98,7 @@ func (p *panel) setClient(client *http.Client) {
 }
 
 type snapshot struct {
+	Region string  `json:"region"`
 	Node   string  `json:"node"`
 	MS     int     `json:"ms"`
 	At     int64   `json:"at"`
@@ -112,8 +114,17 @@ func (p *panel) snapshot() snapshot {
 		return data
 	}
 	c := controller{client: client}
+	r, err := c.currentRegion()
+	if err != nil {
+		return data
+	}
+	data.Region = r.Code
+	parent, auto, provider := r.parent(), r.auto(), r.provider()
 	var g group
 	if c.call(path(parent), "", &g) != nil {
+		return data
+	}
+	if g.Now == "REJECT" {
 		return data
 	}
 	if g.Now != auto {
@@ -158,6 +169,10 @@ func (p *panel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Forbidden", 403)
 		return
 	}
+	if r.Method == http.MethodPost && strings.HasPrefix(r.URL.Path, "/region/") {
+		p.regionRequest(w, r)
+		return
+	}
 	if r.Method != http.MethodGet {
 		w.WriteHeader(http.StatusMethodNotAllowed)
 		return
@@ -189,6 +204,8 @@ func (p *panel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "/":
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Write(page)
+	case "/regions":
+		p.regionRequest(w, r)
 	case "/status":
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(p.snapshot())

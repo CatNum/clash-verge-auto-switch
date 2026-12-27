@@ -35,7 +35,7 @@ class Diagnostics(unittest.TestCase):
             self.assertEqual(m.measure(m.AUTO)['kind'],'unexpected_status')
 
     def test_recover(self):
-        with patch.object(m,'active',return_value=dict(now='A',all=['A','B'])), \
+        with patch.object(m,'active',return_value=dict(region='US',now='A',all=['A','B'])), \
              patch.object(m,'test',side_effect=[m.TestFailure('timeout',504),500]) as test:
             v=m.check('slow_connect','A')
             self.assertEqual(v['state'],'ok')
@@ -46,7 +46,7 @@ class Diagnostics(unittest.TestCase):
             self.assertEqual(m.event_entry(v)['attempts'],v['attempts'])
 
     def test_controller_does_not_force_switch(self):
-        with patch.object(m,'active',return_value=dict(now='A',all=['A','B'])), \
+        with patch.object(m,'active',return_value=dict(region='US',now='A',all=['A','B'])), \
              patch.object(m,'test',side_effect=OSError('private')) as test:
             v=m.check('slow_connect','A')
             self.assertEqual(v['state'],'controller_error')
@@ -54,7 +54,7 @@ class Diagnostics(unittest.TestCase):
             self.assertNotIn('private',json.dumps(v))
 
     def test_skip_if_changed(self):
-        with patch.object(m,'active',side_effect=[dict(now='A',all=['A','B']),None]), \
+        with patch.object(m,'active',side_effect=[dict(region='US',now='A',all=['A','B']),None]), \
              patch.object(m,'test',side_effect=[m.TestFailure('timeout')]) as test:
             self.assertEqual(m.check('slow_connect','A')['state'],'selection_changed')
             self.assertEqual(test.call_count,1)

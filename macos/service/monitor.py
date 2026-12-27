@@ -16,9 +16,26 @@ from urllib.parse import quote, urlencode
 SWITCH_MS = 500
 CONNECT_MS = 500
 LIMIT_MS = 500
-PARENT = '🇺🇸 美国节点'
-AUTO = '♻️ 美国自动故障转移'
-PROVIDER = 'US-OnDemand'
+ROUTER = '🌐 监控地区'
+LABELS = {
+    'US': '🇺🇸 美国',
+    'SG': '🇸🇬 新加坡',
+    'GB': '🇬🇧 英国',
+    'JP': '🇯🇵 日本',
+    'HK': '🇭🇰 香港',
+    'TW': '🇹🇼 台湾',
+    'KR': '🇰🇷 韩国',
+    'CA': '🇨🇦 加拿大',
+    'AU': '🇦🇺 澳大利亚',
+    'DE': '🇩🇪 德国',
+    'FR': '🇫🇷 法国',
+    'NL': '🇳🇱 荷兰',
+}
+PARENTS = {code: label + '节点' for code, label in LABELS.items()}
+REGION_CODES = {name: code for code, name in PARENTS.items()}
+AUTOS = {code: '♻️ ' + label.split(' ')[1] + '自动故障转移' for code, label in LABELS.items()}
+PARENT, AUTO = PARENTS['US'], AUTOS['US']
+REGION_LOCK = Lock()
 URL = 'https://www.gstatic.com/generate_204'
 SOCKET = f'/var/run/clash-verge-service/users/{os.getuid()}/verge-mihomo.sock'
 STATUS = Path(__file__).with_name('status.json')
@@ -80,22 +97,63 @@ def proxy(name):
     return '/proxies/' + quote(name, safe='')
 
 
+def current_region():
+    try:
+        router = api(proxy(ROUTER))
+    except OSError as exc:
+        if str(exc) == 'controller HTTP 404':  # 旧版单地区扩展
+            return 'US'
+        raise
+    return REGION_CODES[router['now']]
+
+
+def region_options():
+    groups = api('/proxies')['proxies']
+    router = groups.get(ROUTER, {})
+    if router.get('type') != 'Selector':
+        raise ValueError('需要新版订阅扩展')
+    choices = []
+    for code, parent in PARENTS.items():
+        if parent not in router['all']:
+            continue
+        selector = groups.get(parent, {})
+        fallback = groups.get(AUTOS[code], {})
+        nodes = fallback.get('all', [])
+        if (nodes and selector.get('type') == 'Selector' and selector.get('all') == [AUTOS[code], *nodes]
+                and fallback.get('type') == 'Fallback' and fallback.get('testUrl') == URL
+                and fallback.get('now') in nodes):
+            choices.append(dict(code=code, label=LABELS[code], count=len(nodes),
+                                manual=selector.get('now') != AUTOS[code]))
+    return choices
+
+
+def set_region(code):
+    with REGION_LOCK:
+        if not any(item['code'] == code for item in region_options()):
+            return False
+        if current_region() != code:
+            api(proxy(ROUTER), target=PARENTS[code])
+        return current_region() == code
+
+
 def active():
-    if api(proxy(PARENT))['now'] != AUTO:
+    code = current_region()
+    if api(proxy(PARENTS[code]))['now'] != AUTOS[code]:
         return None
-    group = api(proxy(AUTO))
-    if group['type'] != 'Fallback' or group['testUrl'] != URL:
+    group = api(proxy(AUTOS[code]))
+    group['region'] = code
+    if group['type'] != 'Fallback' or group['testUrl'] != URL or group['now'] not in group['all']:
         return None
     return group
 
 
-def test(name, url=None):
+def test(name, url=None, region="US"):
     url = url or URL
     # 测组本身可避免当前节点超时时，内核立刻改用未经验证的下一个节点。
-    if name == AUTO:
-        path, suffix = proxy(AUTO), '/delay'
+    if name == AUTOS[region]:
+        path, suffix = proxy(name), '/delay'
     else:
-        path = '/providers/proxies/' + PROVIDER + '/' + quote(name, safe='')
+        path = '/providers/proxies/' + region + '-OnDemand/' + quote(name, safe='')
         suffix = '/healthcheck'
     query = urlencode(dict(url=url, timeout=TIMEOUT_MS, expected=204))
     result = api(path + suffix + '?' + query, probe=True)
@@ -115,11 +173,11 @@ def acceptable(ms):
     return ms is not None and 0 < ms <= LIMIT_MS
 
 
-def measure(name, alternate=False):
+def measure(name, alternate=False, region="US"):
     start = time.monotonic()
     info = {'target': 'cloudflare' if alternate else 'gstatic'}
     try:
-        ms = test(name, BACKUP_URL) if alternate else test(name)
+        ms = test(name, BACKUP_URL if alternate else URL, region)
         if ms:
             info['ms'] = ms
         else:
@@ -150,15 +208,17 @@ def check(reason, observed_node):
     group = active()
     if not group:
         return {'state': 'paused'}
+    region = group['region']
+    auto = AUTOS[region]
     current, nodes = group['now'], group['all']
     if observed_node and observed_node != current:
         return {'state': 'selection_changed'}
 
     def unchanged():
         live = active()
-        return live and live['now'] == current and live['all'] == nodes
+        return live and live['region'] == region and live['now'] == current and live['all'] == nodes
 
-    attempts = [measure(AUTO)]
+    attempts = [measure(auto, region=region)]
 
     def result(state, **fields):
         return dict(state=state, checked=current, attempts=attempts, **fields)
@@ -168,7 +228,7 @@ def check(reason, observed_node):
     if not attempts[0].get('ms'):
         if not unchanged():
             return result('selection_changed')
-        attempts.append(measure(AUTO, alternate=True))
+        attempts.append(measure(auto, alternate=True, region=region))
         if attempts[-1].get('kind') == 'controller':
             return result('controller_error')
     if not unchanged():
@@ -181,7 +241,7 @@ def check(reason, observed_node):
         for multiplier, names in candidate_batches(nodes, current):
             if not unchanged():
                 return result('selection_changed')
-            reports = dict(zip(names, pool.map(measure, names)))
+            reports = dict(zip(names, pool.map(lambda n: measure(n, region=region), names)))
             readings = {n: v.get('ms') for n, v in reports.items() if v.get('kind') != 'controller'}
             failures = {n: v for n, v in reports.items() if 'kind' in v}
             if history is not None:
@@ -198,8 +258,10 @@ def check(reason, observed_node):
             ms = readings[name]
             if not unchanged():
                 return result('selection_changed')
-            api(proxy(AUTO), target=name)
-            if api(proxy(AUTO))['now'] != name:
+            api(proxy(auto), target=name)
+            if current_region() != region:
+                return result('selection_changed')
+            if api(proxy(auto))['now'] != name:
                 raise OSError('switch not confirmed')
             switch = dict(at=int(time.time()), old=current, new=name,
                           rate=multiplier, delay=ms, trigger_ms=delay, reason=reason)
@@ -327,6 +389,10 @@ def handle(reason, node, connect_ms=None, dial_kind=None):
     save(dict(result, reason=reason))
 
 
+EVENT_GROUPS = (ROUTER, *PARENTS.values(), *AUTOS.values())
+DIAL_PREFIXES = tuple('[TCP] dial ' + name + ' ' for name in EVENT_GROUPS)
+
+
 class Events:
     """按客户端端口配对本地代理连接，只保留开始时间，不记录目标地址。"""
     def __init__(self):
@@ -342,7 +408,7 @@ class Events:
                     self.starts.pop(next(iter(self.starts)))
                 self.starts[fields[3]] = now
             return None
-        if message.startswith(('[TCP] dial ' + PARENT + ' ', '[TCP] dial ' + AUTO + ' ')):
+        if message.startswith(DIAL_PREFIXES):
             self.dial_kind = category(message.partition(' error: ')[2])
             return ('dial_failed', None)
         if not message.startswith('[TCP] ') or ' --> ' not in message:
@@ -354,7 +420,7 @@ class Events:
         elapsed_ns = round((now - start) * 1_000_000_000)
         if not CONNECT_MS * 1_000_000 <= elapsed_ns <= 60_000_000_000:
             return None
-        for name in (PARENT, AUTO):
+        for name in EVENT_GROUPS:
             marker = ' using ' + name + '['
             if marker in message and message.endswith(']'):
                 self.connect_ms = elapsed_ns // 1_000_000
@@ -389,7 +455,7 @@ def listen():
         conn.close()
 
 
-# 与事件监听共用进程，页面只读已有记录，不调用测速或切换接口。
+# 与事件监听共用进程，页面读取已有记录，只有用户提交时才更改地区。
 PANEL = ('127.0.0.1', 17896)
 PAGE = r"""<!doctype html>
 <html lang="zh-CN"><head>
@@ -584,10 +650,25 @@ button.barGrid:focus-visible{outline-offset:-2px}
  #chartTools>*{padding:6px 4px}
  #barLegend,#usage #barHelp{font-size:11px}
 }
+#regionBox{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:0 0 20px;padding:13px 15px;border:1px solid var(--edge);background:var(--soft);border-radius:12px}
+#regionBox label{font-size:14px;font-weight:600}
+#regionSelect{min-width:165px;max-width:100%;height:36px}
+#regionSave{font-weight:600;background:var(--blue);border-color:var(--blue);color:var(--surface);min-height:36px}
+#regionSave:hover{color:var(--surface);filter:brightness(1.07)}
+#regionSave:disabled{background:var(--surface);color:var(--sub);border-color:var(--edge);opacity:1}
+#regionNote{font-size:12px;color:var(--sub);flex:1 1 240px;overflow-wrap:anywhere}
+#regionNote[data-alert=true]{color:var(--warm)}
+@media(max-width:550px){#regionBox{gap:8px;padding:12px}#regionBox label{width:100%}#regionSelect{flex:1;min-width:0}#regionNote{flex-basis:100%}}
 </style></head>
 <body><main>
 <header><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12h5l4-9 4 18 4-9h5"/></svg>当前节点</span><time>读取中…</time></header>
 <section aria-live="polite"><h1>—</h1><output aria-label="最近延迟"><bdi>—</bdi><small hidden>ms</small></output></section>
+<div id="regionBox">
+<label for="regionSelect">出口地区</label>
+<select id="regionSelect" disabled><option>读取地区…</option></select>
+<button type="button" id="regionSave" disabled>应用地区</button>
+<span id="regionNote" role="status"></span>
+</div>
 <div id="stats">
 <div class="toolbar rangeRow" data-scope="global">
 <h2>全局时间范围</h2>
@@ -783,7 +864,7 @@ function describe(e){
       name(e.old)+' ('+delay(e.before)+') → '+name(e.current)+' ('+delay(e.delay)+')'];
     case 'no_candidate': return [cause+'没有合格的候选节点',name(e.current)+' · '+delay(e.delay)+'，保留原节点'];
     case 'selection_changed':return ['节点选择已变化','本轮自动切换已取消'];
-    case 'paused':return ['自动监控已暂停','美国自动组未启用或配置已变化'];
+    case 'paused':return ['自动监控已暂停','当前地区未启用自动切换或配置已变化'];
     case 'controller_error':return ['控制接口异常，已停止本轮处理',e.checked||e.error];
     case 'listening':return ['开始监听连接事件'];
     case 'disconnected':return ['与 Clash 断开连接','等待重新连接'];
@@ -836,15 +917,78 @@ function show(node,ms,at){
   $('small').hidden=!valid;
   document.title=value+(valid?' ms':'')+' · '+(node||'未连接');
 }
+const regionSelect=$('#regionSelect'),regionSave=$('#regionSave'),regionNote=$('#regionNote');
+let choices=[],activeCode='',changing=false,menuVersion=0,loadedAt=0;
+function regionHint(text,alert=false){
+  regionNote.textContent=text;
+  regionNote.dataset.alert=String(alert);
+}
+function describeRegion(){
+  const item=choices.find(v=>v.code===regionSelect.value);
+  regionSave.disabled=changing||!item||item.code===activeCode;
+  regionSelect.disabled=changing||!choices.length;
+  if(!item)return regionHint('当前地区没有可用节点，请选择其他地区或更新订阅。',true);
+  if(item.code!==activeCode)return regionHint('应用后新连接将使用'+item.label+'，出口 IP 可能改变。'+(item.manual?'该地区已手动固定节点。':''),true);
+  if(item.manual)return regionHint('已手动固定节点。在 Clash Verge 的对应地区组中选回自动故障转移即可恢复。',true);
+  if(item.count===1)return regionHint('当前地区仅有 1 个节点，暂无同地区备用节点。',true);
+  regionHint('只在该地区内自动切换。地区按节点名称识别，不能保证出口 IP 不变。');
+}
+async function loadRegions(code,force=false){
+  if(changing)return;
+  if(!force && code===activeCode && Date.now()-loadedAt<30000)return;
+  const version=++menuVersion;
+  const wanted=code===activeCode?regionSelect.value:code;
+  activeCode=code;
+  try{
+    const r=await fetch('/regions',{cache:'no-store',signal:AbortSignal.timeout(6000)});
+    if(!r.ok)throw Error();
+    const list=await r.json();
+    if(changing||version!==menuVersion)return;
+    loadedAt=Date.now();
+    choices=list;
+    const options=list.map(v=>new Option(v.label+' · '+v.count+' 个节点',v.code));
+    if(!list.some(v=>v.code===code))options.unshift(new Option('当前地区不可用',''));
+    regionSelect.replaceChildren(...options);
+    regionSelect.value=list.some(v=>v.code===wanted)?wanted:(list.some(v=>v.code===code)?code:'');
+    describeRegion();
+  }catch{
+    if(version!==menuVersion||changing)return;
+    loadedAt=Date.now()-24000;
+    choices=[];regionSave.disabled=regionSelect.disabled=true;
+    regionSelect.replaceChildren(new Option('地区不可用',''));
+    regionHint('未读取到地区列表，请检查 Clash Verge 和订阅扩展是否已更新。',true);
+  }
+}
+regionSelect.onchange=describeRegion;
+regionSave.onclick=async()=>{
+  if(changing||regionSave.disabled)return;
+  const code=regionSelect.value;
+  changing=true;menuVersion++;
+  regionSelect.disabled=regionSave.disabled=true;
+  regionHint('正在确认出口地区…');
+  try{
+    const r=await fetch('/region/'+encodeURIComponent(code),{method:'POST',headers:{'X-Monitor-Action':'region'},signal:AbortSignal.timeout(10000)});
+    if(!r.ok)throw Error();
+    const state=await fetch('/status',{cache:'no-store',signal:AbortSignal.timeout(5000)}).then(r=>r.json());
+    if(state.region!==code||!state.node)throw Error();
+    show(state.node,state.ms,state.at);
+    changing=false;
+    await loadRegions(code,true);
+  }catch{
+    changing=false;loadedAt=0;
+    regionHint('未确认地区切换，请核对当前节点后重试。',true);
+  }
+};
 async function refresh(){
   try{
     const r=await fetch('/status',{cache:'no-store',signal:AbortSignal.timeout(5000)});
     if(!r.ok)throw Error();
-    const {node,ms,at,events}=await r.json();
+    const {node,ms,at,events,region}=await r.json();
+    if(!changing)loadRegions(region||'');
     render(events);
     syncStats(events);
-    show(node,ms,at);
-  }catch{show(null)}
+    if(!changing)show(node,ms,at);
+  }catch{show(null);regionSelect.disabled=regionSave.disabled=true;loadedAt=0}
   setTimeout(refresh,document.hidden?12000:2500);
 }
 const DAY=86400, pad=n=>String(n).padStart(2,'0'), now=()=>Math.floor(Date.now()/1000);
@@ -1435,17 +1579,19 @@ refresh();
 </script></body></html>""".encode()
 
 
-def snapshot(data=None):
-    selected = api(proxy(PARENT))['now']
-    automatic = selected == AUTO
-    node = api(proxy(AUTO))['now'] if automatic else selected
+def snapshot(data=None, region='US'):
+    selected = api(proxy(PARENTS[region]))['now']
+    if selected == 'REJECT':
+        return dict(node=None, ms=None, at=None)
+    automatic = selected == AUTOS[region]
+    node = api(proxy(AUTOS[region]))['now'] if automatic else selected
     if data is None:
         data = json.loads(STATUS.read_text()) if STATUS.exists() else {}
     sample = data.get('last_sample', {})
     if automatic and sample.get('current') == node:
         return dict(node=node, ms=sample['delay'], at=sample['at'])
     # 手动选中或刚发生原生切换时，只能用对应单节点自己的记录。
-    path = '/providers/proxies/' + PROVIDER + '/' + quote(node, safe='') if automatic else proxy(node)
+    path = '/providers/proxies/' + region + '-OnDemand/' + quote(node, safe='') if automatic else proxy(node)
     history = api(path).get('history', [])
     if history:
         last = history[-1]
@@ -1460,6 +1606,22 @@ class PanelHandler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
+    def do_POST(self):
+        if not self.path.startswith('/region/'):
+            return self.send_error(405)
+        host = '%s:%s' % PANEL
+        if (self.headers.get('Host') != host or self.headers.get('Origin') != 'http://' + host
+                or self.headers.get('X-Monitor-Action') != 'region'):
+            return self.send_error(403)
+        code = self.path[len('/region/'):]
+        try:
+            if code not in PARENTS or not set_region(code):
+                return self.send_error(409)
+        except (OSError, http.client.HTTPException, KeyError, ValueError):
+            return self.send_error(503)
+        self.send_response(204)
+        self.end_headers()
+
     def do_GET(self):
         if self.headers.get('Host') != '%s:%s' % PANEL or self.headers.get('Sec-Fetch-Site') == 'cross-site' and self.path != '/':
             return self.send_error(403)
@@ -1473,13 +1635,21 @@ class PanelHandler(BaseHTTPRequestHandler):
                 return self.send_error(404)
             except OSError:
                 return self.send_error(503)
+        elif self.path == '/regions':
+            try:
+                content = json.dumps(region_options(), ensure_ascii=False).encode()
+                mime = 'application/json'
+            except (OSError, http.client.HTTPException, KeyError, ValueError):
+                return self.send_error(503)
         elif self.path == '/status':
             try:
                 data = json.loads(STATUS.read_text()) if STATUS.exists() else {}
             except (OSError, ValueError):
                 return self.send_error(503)
             try:
-                payload = snapshot(data)
+                region = current_region()
+                payload = snapshot(data, region)
+                payload['region'] = region
             except (OSError, http.client.HTTPException, KeyError, ValueError):
                 payload = dict(node=None, ms=None, at=None)
             payload['events'] = data.get('events', [])

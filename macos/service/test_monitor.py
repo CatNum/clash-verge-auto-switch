@@ -7,6 +7,7 @@ class Tests(unittest.TestCase):
         self.seen=[]
         self.picks=[]
         def fake(path,target=None,probe=False):
+            if path == m.proxy(m.ROUTER): return {'now':m.PARENT}
             if path == m.proxy(m.PARENT):
                 return {'now':'manual' if manual or (change and self.seen) else m.AUTO}
             assert path == m.proxy(m.AUTO)
@@ -15,7 +16,7 @@ class Tests(unittest.TestCase):
                 return
             return dict(now=self.picks[-1] if self.picks else 'A',all=['A',*nodes],
                         type='Fallback',testUrl=m.URL)
-        def test(n, url=None):
+        def test(n, url=None, region='US'):
             if n==m.AUTO:return delay
             self.seen.append(n)
             if nodes[n]==-1:raise socket.timeout()

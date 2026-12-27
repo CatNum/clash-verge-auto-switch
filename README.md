@@ -1,4 +1,6 @@
-# Clash Verge Rev 美国节点监控
+# Clash Verge Rev 分地区节点监控
+
+只在选定地区内自动换节点，支持美国、新加坡、英国等 12 个国家和地区。按订阅中的节点名称识别地区，无法保证真实出口位置或固定 IP。
 
 ## 目录
 
@@ -7,7 +9,7 @@
 3. [运行实例](#运行实例)
 4. [手动安装与配置](docs/setup.md)
 5. [macOS 安装](macos/README.md)
-6. [Windows x64 下载](https://github.com/CatNum/clash-verge-us-monitor/releases/download/v1.2.0/Clash-US-Windows-x64-v1.2.0.zip)
+6. [Windows x64 下载](https://github.com/CatNum/clash-verge-us-monitor/releases/download/v1.3.0/Clash-US-Windows-x64-v1.3.0.zip)
 7. [打开本机面板](http://127.0.0.1:17896/)
 8. [切换规则与异常排查](docs/switching.md)
 9. [节点稳定性对比](docs/statistics.md)
@@ -16,15 +18,15 @@
 
 ## 一句话安装
 
-本机已安装 Clash Verge Rev 并导入含美国节点的订阅后，把下面这句话发给能操作本机的 AI Agent。无需提供订阅链接或密码。
+本机已安装 Clash Verge Rev 并导入含受支持地区节点的订阅后，把下面这句话发给能操作本机的 AI Agent。无需提供订阅链接或密码。
 
 ```text
-帮我安装并自动配置 https://github.com/CatNum/clash-verge-us-monitor 这个项目，安装后请按顺序展示仓库里的三张完整窗口标注图，教我在 Clash Verge Rev 中切到规则模式、选择美国节点组，再设置自动切换或手动固定节点，不介绍数据统计。
+帮我安装并自动配置 https://github.com/CatNum/clash-verge-us-monitor 这个项目，安装后请按顺序展示仓库里的三张完整窗口标注图，教我在 Clash Verge Rev 中切到规则模式、选择出口地区和对应节点组，再设置自动切换或手动固定节点，不介绍数据统计。
 ```
 
 Agent 会按需启动客户端、选用合适的订阅并切到规则模式。优先沿用当前订阅，有多个合适的备选时再请你选择。
 
-安装会备份所选订阅的扩展脚本，**将原本指向主代理组的流量转到美国组**，保留直连和其他分流规则。监控随用户登录在后台启动。
+安装会备份所选订阅的扩展脚本，**将原本指向主代理组的流量转到所选地区组**，保留直连和其他分流规则。监控随用户登录在后台启动。
 
 在 [macOS 隔离测试](docs/verification.md#客户端未启动时的一句话安装)中，客户端未启动、含美国节点的订阅未启用且处于全局模式，Agent 仍凭一句话完成了安装和配置。
 
@@ -38,23 +40,29 @@ Agent 会按需启动客户端、选用合适的订阅并切到规则模式。�
 
 [![首页的代理模式卡片中，规则按钮显示为蓝色](https://cdn.jsdelivr.net/gh/CatNum/clash-verge-us-monitor@d837f44c6010b0b3743e5ad8ee66ed1abe389a44/docs/screenshots/01-rule-mode.png)](docs/screenshots/01-rule-mode.png)
 
-### 第二步　选中美国节点组
+### 第二步　选择出口地区和对应的节点组
 
-在首页找到 **当前节点** 卡片，点 **代理组** 右边的小三角，选择 **🇺🇸 美国节点**。如果已经选中，收起列表继续下一步。
+打开[本机监控页](http://127.0.0.1:17896/)，在顶部 **出口地区** 选择国家或地区，再点 **应用地区**。只列出订阅中已识别到节点的地区。下面演示从英国切到新加坡，点击前仍使用原节点。
+
+[![出口地区选择新加坡，点击应用地区](https://cdn.jsdelivr.net/gh/CatNum/clash-verge-us-monitor@8d777cee0668027db9db14c9ee039114b177829a/docs/screenshots/region.png)](docs/screenshots/region.png)
+
+回到 Clash Verge Rev，按刚才选的地区操作。以下截图以美国为例。选择新加坡时，请选「🇸🇬 新加坡节点」和「♻️ 新加坡自动故障转移」，英国同理。
+
+在首页找到 **当前节点** 卡片，点 **代理组** 右边的小三角，选择对应地区的节点组。如果已经选中，收起列表继续下一步。
 
 [![展开当前节点卡片中的代理组列表，选择美国节点](https://cdn.jsdelivr.net/gh/CatNum/clash-verge-us-monitor@d837f44c6010b0b3743e5ad8ee66ed1abe389a44/docs/screenshots/02-us-group.png)](docs/screenshots/02-us-group.png)
 
 ### 第三步　选择自动切换或手动固定
 
-点 **节点** 右边的小三角。推荐选 **♻️ 美国自动故障转移**，已选中就不用再点。想固定使用某个节点，直接选它的名字即可，自动切换会暂停。要恢复，选回 **♻️ 美国自动故障转移**。
+点 **节点** 右边的小三角。推荐选该地区的 **自动故障转移**，已选中就不用再点。想固定使用某个节点，直接选它的名字即可，自动切换会暂停。要恢复，选回同组里的 **自动故障转移**。
 
 [![展开节点列表，红框 2 标记自动切换，红框 3 标记手动固定的示例节点](https://cdn.jsdelivr.net/gh/CatNum/clash-verge-us-monitor@d837f44c6010b0b3743e5ad8ee66ed1abe389a44/docs/screenshots/03-node-choice.png)](docs/screenshots/03-node-choice.png)
 
-如果首页没有「当前节点」卡片，点左侧 **代理**，展开 **🇺🇸 美国节点** 组，再按第三步选择。具体节点名称以你的订阅为准。
+如果首页没有「当前节点」卡片，点左侧 **代理**，展开对应的地区节点组，再按第三步选择。具体节点名称以你的订阅为准。
 
 ## 运行实例
 
-只在美国节点连接慢或拨号失败时复测，**不做周期测速**。需要换节点时优先选低倍率节点，本机面板会记录切换原因和前后延迟。
+只在所选地区节点连接慢或拨号失败时复测，**不做周期测速**。需要换节点时优先选低倍率节点，本机面板会记录切换原因和前后延迟。
 
 以下截图来自实际监控页面，使用模拟数据。若图片加载失败，可[下载仓库 ZIP](https://github.com/CatNum/clash-verge-us-monitor/archive/refs/heads/main.zip)，解压后打开 `docs/screenshots/`。
 

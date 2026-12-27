@@ -16,7 +16,7 @@ jobs:
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          node --test test-setup.cjs
+          node --test test-setup.cjs test-profile.cjs
       - name: Run Windows tests and build
         shell: powershell
         run: .\windows\build.cmd

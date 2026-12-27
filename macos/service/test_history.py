@@ -28,12 +28,12 @@ class HistoryTests(unittest.TestCase):
 
     def test_candidate_measurements_are_separate(self):
         h = m.History(self.path, [])
-        group = dict(now='A', all=['A','B','C','D','2倍率-X'])
+        group = dict(region='US',now='A', all=['A','B','C','D','2倍率-X'])
         results = {m.AUTO: 540, 'B': None, 'C': 270, 'D': 199}
         def fake_api(path, target=None):
-            return {'now': 'D'}
+            return {'now': m.PARENT if path == m.proxy(m.ROUTER) else 'D'}
         with patch.object(m, 'history', h), patch.object(m, 'active', return_value=group), \
-             patch.object(m, 'test', side_effect=results.__getitem__) as test, patch.object(m, 'api', fake_api):
+             patch.object(m, 'test', side_effect=lambda name, url, region: results[name]) as test, patch.object(m, 'api', fake_api):
             self.assertEqual(m.check('slow_connect', 'A')['current'], 'D')
             self.assertEqual(test.call_count, 4)
         rows = [json.loads(line) for line in h.read(self.day).splitlines()]

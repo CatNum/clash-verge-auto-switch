@@ -24,6 +24,8 @@ func TestBackup(t *testing.T) {
 	for _, code := range []int{503, 504, 200, 500} {
 		s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			switch r.URL.Path {
+			case "/proxies/" + router:
+				json.NewEncoder(w).Encode(group{Now: parent})
 			case "/proxies/" + parent:
 				json.NewEncoder(w).Encode(group{Now: auto})
 			case "/proxies/" + auto:
