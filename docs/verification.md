@@ -10,7 +10,7 @@
 
 **验证通过** · [测试版本 87599c6](https://github.com/CatNum/clash-verge-us-monitor/commit/87599c68ae266fabfd5a67e0d0b0542f292c86fd)
 
-全新的 Codex Agent 只收到[首页的一句话安装指令](../README.md#一句话安装)，没有收到订阅编号、模式或操作步骤。它从 GitHub 克隆项目，安装依赖并完成配置，全程无需人工选择。
+全新的 Codex Agent 只收到当时的安装指令 `帮我安装并自动配置 https://github.com/CatNum/clash-verge-us-monitor`，没有收到订阅编号、模式或操作步骤。它从 GitHub 克隆项目，安装依赖并完成配置，全程无需人工选择。
 
 | 检查项 | 安装前 | 安装后 |
 | --- | --- | --- |
@@ -26,7 +26,7 @@
 
 ### 已启用订阅时的安装
 
-测试开始时，环境中已安装 Clash Verge Rev，并准备了一份模拟订阅和自定义扩展。没有项目源码、项目依赖或监控服务。新开的 Codex Agent 只收到[首页的一句话安装指令](../README.md#一句话安装)，自行克隆了[测试版本](https://github.com/CatNum/clash-verge-us-monitor/commit/1f5fb593b24da95cc38da39552bada73f8092bd6)并完成安装。
+测试开始时，环境中已安装 Clash Verge Rev，并准备了一份模拟订阅和自定义扩展。没有项目源码、项目依赖或监控服务。新开的 Codex Agent 只收到同一句安装指令，自行克隆了[测试版本](https://github.com/CatNum/clash-verge-us-monitor/commit/1f5fb593b24da95cc38da39552bada73f8092bd6)并完成安装。
 
 - 从 7 个模拟节点中筛出 4 个美国节点，排除非美国节点和 0.5 倍节点。
 - 重定向 3 条原主代理组规则，保留直连、其他分流规则和已有自定义脚本。

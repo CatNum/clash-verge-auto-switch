@@ -3,22 +3,23 @@
 ## 目录
 
 1. [一句话安装](#一句话安装)
-2. [运行实例](#运行实例)
-3. [手动安装与配置](docs/setup.md)
-4. [macOS 安装](macos/README.md)
-5. [Windows x64 下载](https://github.com/CatNum/clash-verge-us-monitor/releases/download/v1.2.0/Clash-US-Windows-x64-v1.2.0.zip)
-6. [打开本机面板](http://127.0.0.1:17896/)
-7. [切换规则与异常排查](docs/switching.md)
-8. [节点稳定性对比](docs/statistics.md)
-9. [安装验证记录](docs/verification.md)
-10. [AI Agent 安装指南](AGENTS.md)
+2. [安装后如何选节点](#安装后如何选节点)
+3. [运行实例](#运行实例)
+4. [手动安装与配置](docs/setup.md)
+5. [macOS 安装](macos/README.md)
+6. [Windows x64 下载](https://github.com/CatNum/clash-verge-us-monitor/releases/download/v1.2.0/Clash-US-Windows-x64-v1.2.0.zip)
+7. [打开本机面板](http://127.0.0.1:17896/)
+8. [切换规则与异常排查](docs/switching.md)
+9. [节点稳定性对比](docs/statistics.md)
+10. [安装验证记录](docs/verification.md)
+11. [AI Agent 安装指南](AGENTS.md)
 
 ## 一句话安装
 
 本机已安装 Clash Verge Rev 并导入含美国节点的订阅后，把下面这句话发给能操作本机的 AI Agent。无需提供订阅链接或密码。
 
 ```text
-帮我安装并自动配置 https://github.com/CatNum/clash-verge-us-monitor
+帮我安装并自动配置 https://github.com/CatNum/clash-verge-us-monitor 这个项目，安装后用三步说明如何在 Clash Verge Rev 中自动切换和手动选点，不介绍数据统计。
 ```
 
 Agent 会按需启动客户端、选用合适的订阅并切到规则模式。优先沿用当前订阅，有多个合适的备选时再请你选择。
@@ -26,6 +27,12 @@ Agent 会按需启动客户端、选用合适的订阅并切到规则模式。�
 安装会备份所选订阅的扩展脚本，**将原本指向主代理组的流量转到美国组**，保留直连和其他分流规则。监控随用户登录在后台启动。
 
 在 [macOS 隔离测试](docs/verification.md#客户端未启动时的一句话安装)中，客户端未启动、含美国节点的订阅未启用且处于全局模式，Agent 仍凭一句话完成了安装和配置。
+
+## 安装后如何选节点
+
+1. 打开 Clash Verge Rev，保持「规则」模式，在首页「当前节点」卡片的「代理组」中选择 **🇺🇸 美国节点**。
+2. **自动切换（推荐）**　在下方「节点」中选择 **♻️ 美国自动故障转移**。如果已选中，保持不变即可。
+3. **手动固定**　在同一「节点」列表中选择具体节点，自动切换会暂停。想恢复时，重新选择 **♻️ 美国自动故障转移**。
 
 ## 运行实例
 
