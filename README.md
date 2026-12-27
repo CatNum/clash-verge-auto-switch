@@ -19,7 +19,7 @@
 本机已安装 Clash Verge Rev 并导入含美国节点的订阅后，把下面这句话发给能操作本机的 AI Agent。无需提供订阅链接或密码。
 
 ```text
-帮我安装并自动配置 https://github.com/CatNum/clash-verge-us-monitor 这个项目，安装完成后直接展示仓库里的选点标注图，只教我在 Clash Verge Rev 中自动切换和手动选点，不介绍数据统计。
+帮我安装并自动配置 https://github.com/CatNum/clash-verge-us-monitor 这个项目，安装后请按顺序展示仓库里的三张完整窗口标注图，教我在 Clash Verge Rev 中切到规则模式、选择美国节点组，再设置自动切换或手动固定节点，不介绍数据统计。
 ```
 
 Agent 会按需启动客户端、选用合适的订阅并切到规则模式。优先沿用当前订阅，有多个合适的备选时再请你选择。
@@ -30,11 +30,27 @@ Agent 会按需启动客户端、选用合适的订阅并切到规则模式。�
 
 ## 安装后如何选节点
 
-打开 Clash Verge Rev，保持「规则」模式，在首页找到「当前节点」。如果两个选项已经和图中一致，自动切换已启用，无需再点。
+安装后对照下图检查即可，已选好的项目可以跳过。截图来自 macOS，卡片位置可能不同，请按卡片名称查找。点击图片可放大。
 
-[![选点图解。① 代理组选「🇺🇸 美国节点」。② 节点选「♻️ 美国自动故障转移」。③ 选择具体节点会暂停自动切换，重新选择自动项即可恢复。](https://cdn.jsdelivr.net/gh/CatNum/clash-verge-us-monitor@f898375b7d84253cf72e7234dbcf5e0edaff76d5/docs/screenshots/node-selection.png)](docs/screenshots/node-selection.png)
+### 第一步　在首页开启规则模式
 
-[查看标注原图](docs/screenshots/node-selection.png) · 首页没有「当前节点」卡片时，可在「代理」页展开「🇺🇸 美国节点」组进行选择。
+打开 Clash Verge Rev，点左侧 **首页**。找到 **代理模式** 卡片，点里面的 **规则**。按钮变蓝就选好了。左侧菜单里的「规则」用来查看规则列表，无需点它。
+
+[![首页的代理模式卡片中，规则按钮显示为蓝色](https://cdn.jsdelivr.net/gh/CatNum/clash-verge-us-monitor@d837f44c6010b0b3743e5ad8ee66ed1abe389a44/docs/screenshots/01-rule-mode.png)](docs/screenshots/01-rule-mode.png)
+
+### 第二步　选中美国节点组
+
+在首页找到 **当前节点** 卡片，点 **代理组** 右边的小三角，选择 **🇺🇸 美国节点**。如果已经选中，收起列表继续下一步。
+
+[![展开当前节点卡片中的代理组列表，选择美国节点](https://cdn.jsdelivr.net/gh/CatNum/clash-verge-us-monitor@d837f44c6010b0b3743e5ad8ee66ed1abe389a44/docs/screenshots/02-us-group.png)](docs/screenshots/02-us-group.png)
+
+### 第三步　选择自动切换或手动固定
+
+点 **节点** 右边的小三角。推荐选 **♻️ 美国自动故障转移**，已选中就不用再点。想固定使用某个节点，直接选它的名字即可，自动切换会暂停。要恢复，选回 **♻️ 美国自动故障转移**。
+
+[![展开节点列表，红框 2 标记自动切换，红框 3 标记手动固定的示例节点](https://cdn.jsdelivr.net/gh/CatNum/clash-verge-us-monitor@d837f44c6010b0b3743e5ad8ee66ed1abe389a44/docs/screenshots/03-node-choice.png)](docs/screenshots/03-node-choice.png)
+
+如果首页没有「当前节点」卡片，点左侧 **代理**，展开 **🇺🇸 美国节点** 组，再按第三步选择。具体节点名称以你的订阅为准。
 
 ## 运行实例
 
