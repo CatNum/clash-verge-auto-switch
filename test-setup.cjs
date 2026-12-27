@@ -155,3 +155,136 @@ test('代理主组与兜底组分离，保留原有分流',()=>{
   assert.equal(plan.group,'🚀 节点选择');
   assert.deepEqual(plan.config.rules,['DOMAIN,site.invalid,🇺🇸 美国节点','MATCH,漏网之鱼']);
 });
+
+const {discover,configure} = require('./setup.cjs');
+const yaml = require('js-yaml');
+function savedProfiles(t, current = 'other', otherMatches = false) {
+  const f = fixture(t);
+  const {root,source,index,manifest} = f;
+  index.current = current;
+  index.items[1].name = 'private-name';
+  index.items[1].url = 'https://private.invalid/secret';
+  index.items.push({uid:'otherJS',type:'script',file:'other.js'});
+  fs.writeFileSync(path.join(root,'profiles','other.js'),'');
+  const data = fs.readFileSync(source,'utf8');
+  fs.writeFileSync(path.join(root,'profiles','other.yaml'),otherMatches ? data : data.replaceAll('US01','SG').replace('美国 02','JP'));
+  fs.writeFileSync(manifest,yaml.dump(index).replaceAll('\n','\r\n'));
+  const config = path.join(root,'config.yaml');
+  fs.writeFileSync(config,'# settings\r\nmode: global # old\r\nmixed-port: 7891\r\ntun:\r\n  enable: true\r\n');
+  const contents = () => [manifest,config,f.file].map(file => fs.readFileSync(file,'utf8'));
+  return {...f,config,contents};
+}
+
+test('当前优先，未选择时列出脱敏候选，明确选择后绑定订阅编号',async t=>{
+  const f = savedProfiles(t,'active',true);
+  const active = await f.action('inspect');
+  assert.equal(active.position,2);
+  assert.equal(active.willSwitchProfile,false);
+  f.index.current = null;
+  fs.writeFileSync(f.manifest,JSON.stringify(f.index));
+  const before = f.contents();
+  for (const command of ['inspect','install']) {
+    await assert.rejects(f.action(command),e=>/多个/.test(e.message) && e.message.includes(active.profile) &&
+      !/private|secret|active|other|mine\.yaml/.test(e.message));
+  }
+  const target = await f.action('inspect','--profile',active.profile);
+  assert.equal(target.willSwitchProfile,true);
+  await assert.rejects(f.action('verify','--profile',active.profile),/不同/);
+  await assert.rejects(f.action('install','--profile','stale'),/编号/);
+  assert.deepEqual(f.contents(),before);
+});
+
+test('未选订阅时识别唯一可用项，无匹配或扩展冲突时不写入',async t=>{
+  const f = savedProfiles(t,null);
+  assert.equal((await f.action('inspect')).position,2);
+  const before = f.contents();
+  await assert.rejects(f.action('install','--keyword','no-such-node'),/没有可自动配置/);
+  assert.deepEqual(f.contents(),before);
+  const g = savedProfiles(t,'active',true);
+  fs.writeFileSync(g.file,'// invalid');
+  await assert.rejects(g.action('inspect'),/入口/);
+});
+
+test('关闭时切换唯一订阅、保存规则模式、启动并验证，重复执行不重启', async t=>{
+  const f = savedProfiles(t);
+  const before = f.contents();
+  const report = await f.action('inspect');
+  assert.deepEqual(f.contents(),before);
+  assert.equal(report.willSwitchProfile,true);
+  assert.equal(report.willSetRule,true);
+  const parent='🇺🇸 美国节点', auto='♻️ 美国自动故障转移', names=['US01','美国 02'];
+  const state = {
+    '/configs':{mode:'rule','mixed-port':7891},
+    '/proxies':{proxies:{[parent]:{}}},
+    ['/proxies/'+encodeURIComponent(parent)]:{type:'Selector',all:[auto,...names],now:auto},
+    ['/proxies/'+encodeURIComponent(auto)]:{type:'Fallback',all:names,now:names[0],testUrl:'https://www.gstatic.com/generate_204'},
+    '/providers/proxies/US-OnDemand':{proxies:names.map(name=>({name}))},
+    '/rules':{rules:[{proxy:parent}]}
+  };
+  let starts = 0;
+  const desktop = {
+    locations:()=>[__filename], running:()=>starts > 0,
+    connect:()=>{ if (!starts) throw new Error(); return async url=>state[url]; },
+    waitForCore:require('./client.cjs').waitForCore,
+    launch:async ()=>{
+      starts++;
+      fs.writeFileSync(path.join(f.root,'clash-verge.yaml'),JSON.stringify(state['/configs']));
+    }
+  };
+  const result = await configure(f.root,discover(f.root,{},report.profile),desktop);
+  assert.ok(result.verified && result.started && result.switchedProfile && result.setRule);
+  const [manifest,config] = f.contents();
+  assert.equal(manifest,before[0].replace('current: other','current: "active"'));
+  assert.equal(config,before[1].replace('mode: global','mode: "rule"'));
+  assert.equal((await configure(f.root,discover(f.root,{}),desktop)).changed,false);
+  assert.equal(starts,1);
+});
+
+test('启动失败恢复原设置，运行中、接口未就绪或并发改动均不覆盖',async t=>{
+  const f = savedProfiles(t);
+  const before = f.contents();
+  const selection = discover(f.root,{});
+  const desktop = {locations:()=>[__filename], running:()=>false, connect:()=>{throw new Error();},
+    launch:()=>{throw new Error('launch failed');}};
+  await assert.rejects(configure(f.root,selection,desktop),/启动或验证失败/);
+  assert.deepEqual(f.contents(),before);
+  await assert.rejects(configure(f.root,selection,{...desktop,running:()=>true}),/已运行/);
+  await assert.rejects(configure(f.root,selection,{...desktop,connect:()=>async()=>({mode:'global'})}),/正在运行/);
+  assert.deepEqual(f.contents(),before);
+  fs.appendFileSync(f.config,'# user change');
+  await assert.rejects(configure(f.root,selection,desktop),/已变化/);
+  assert.deepEqual(f.contents(),[before[0],before[1]+'# user change',before[2]]);
+});
+
+test('客户端标准路径包括 Windows 当前用户安装和 macOS 应用',()=>{
+  const {locations} = require('./client.cjs');
+  assert.ok(locations('win32',{LOCALAPPDATA:'D:\\用户'}).includes('D:\\用户\\Programs\\Clash Verge\\clash-verge.exe'));
+  assert.ok(locations('darwin').includes('/Applications/Clash Verge.app/Contents/MacOS/clash-verge'));
+});
+
+test('已在界面切到规则模式，生成文件仍为全局模式时热加载和回滚保持规则模式',async t=>{
+  const {current,plan,install}=require('./setup.cjs');
+  const f = fixture(t);
+  const runtime = path.join(f.root,'clash-verge.yaml');
+  const config = {mode:'global','mixed-port':7891,proxies:[{name:'US01'},{name:'美国 02'}],
+    'proxy-groups':[{name:'Custom',type:'select'}],rules:['MATCH,Custom']};
+  fs.writeFileSync(runtime,JSON.stringify(config));
+  fs.writeFileSync(path.join(f.root,'config.yaml'),'mode: rule\n');
+  const reloads=[];
+  async function call(url,target) {
+    if (target) return reloads.push(JSON.parse(fs.readFileSync(target,'utf8')));
+    if (url==='/configs') return {mode:'rule','mixed-port':7891};
+    if (url==='/proxies') return {proxies:{Custom:{}}};
+    if (url==='/rules') return {rules:[{proxy:'Custom'}]};
+    throw new Error('verify failed');
+  }
+  const active = current(f.root);
+  await assert.rejects(install(f.root,active,plan(f.root,active,{}),call),/verify failed/);
+  assert.equal(reloads[0].mode,'rule');
+  assert.deepEqual(reloads[1],{...config,mode:'rule'});
+  assert.equal(fs.readFileSync(runtime,'utf8'),JSON.stringify(config));
+});
+
+test('Windows 能读取本机客户端运行状态',{skip:process.platform!=='win32'},()=>{
+  assert.equal(typeof require('./client.cjs').running(),'boolean');
+});
