@@ -2,8 +2,8 @@
 
 ## 目录
 
-1. [运行实例](#运行实例)
-2. [一句话安装](#一句话安装)
+1. [一句话安装](#一句话安装)
+2. [运行实例](#运行实例)
 3. [手动安装与配置](docs/setup.md)
 4. [macOS 安装](macos/README.md)
 5. [Windows x64 下载](https://github.com/CatNum/clash-verge-us-monitor/releases/download/v1.2.0/Clash-US-Windows-x64-v1.2.0.zip)
@@ -12,36 +12,6 @@
 8. [节点稳定性对比](docs/statistics.md)
 9. [安装验证记录](docs/verification.md)
 10. [AI Agent 安装指南](AGENTS.md)
-
-## 运行实例
-
-只在美国节点连接慢或拨号失败时复测，**不做周期测速**。需要换节点时优先选低倍率节点，本机面板会记录切换原因和前后延迟。
-
-以下四张截图来自实际监控页面，使用模拟节点和测速数据演示。
-
-### 回看每一次切换
-
-这一小时内自动切换了 **3 次**。点选折线图上的蓝点，可以逐次查看详情。15:48，西雅图 03 复测为 **742 ms**，新选中的洛杉矶 01 测得 **182 ms**。
-
-![切换总览，折线图标出三次切换和切换前后的节点延迟](docs/screenshots/overview.png)
-
-### 查清为什么保留原节点
-
-15:53，洛杉矶 01 的主测速请求超时。备用目标复核为 **216 ms**，程序保留了当前节点。事件日志同时记录了两次测速的结果。
-
-![最近事件，主测速超时后备用测速达标，监控保留洛杉矶 01](docs/screenshots/events.png)
-
-### 对比过去 24 小时的稳定性
-
-把「节点稳定性」单独切到 **24 小时**，上方折线图仍保留原来的一小时。点击洛杉矶 01 的柱条，可以看到 69 次复测中有 67 次达标、2 次超限。
-
-![五个节点的复测达标率柱状图，洛杉矶 01 达标率为 97.1%](docs/screenshots/stability.png)
-
-### 看哪些节点偶尔会变慢
-
-圣何塞 02 和西雅图 03 的延迟中位数只差 7 ms。切到列表看 P90，两者相差 **22.2 ms**。P90 表示约九成成功测速的延迟不超过这个值。
-
-![节点列表，展示切入次数、样本数、失败次数、中位数、波动幅度和 P90](docs/screenshots/comparison.png)
 
 ## 一句话安装
 
@@ -52,3 +22,33 @@
 ```
 
 安装会备份当前订阅的扩展脚本，**将原本指向主代理组的流量转到美国组**，保留直连和其他分流规则。监控随用户登录在后台启动。
+
+## 运行实例
+
+只在美国节点连接慢或拨号失败时复测，**不做周期测速**。需要换节点时优先选低倍率节点，本机面板会记录切换原因和前后延迟。
+
+以下截图来自实际监控页面，使用模拟数据。若图片加载失败，可[下载仓库 ZIP](https://github.com/CatNum/clash-verge-us-monitor/archive/refs/heads/main.zip)，解压后打开 `docs/screenshots/`。
+
+### 回看每一次切换
+
+这一小时内自动切换了 **3 次**。点选折线图上的蓝点，可以逐次查看详情。15:48，西雅图 03 复测为 **742 ms**，新选中的洛杉矶 01 测得 **182 ms**。
+
+[![切换总览，折线图标出三次切换和切换前后的节点延迟](https://cdn.jsdelivr.net/gh/CatNum/clash-verge-us-monitor@9b272841409ab09b5564b02c4dcb33c7fa4d2127/docs/screenshots/overview.png)](docs/screenshots/overview.png)
+
+### 查清为什么保留原节点
+
+15:53，洛杉矶 01 的主测速请求超时。备用目标复核为 **216 ms**，程序保留了当前节点。事件日志同时记录了两次测速的结果。
+
+[![最近事件，主测速超时后备用测速达标，监控保留洛杉矶 01](https://cdn.jsdelivr.net/gh/CatNum/clash-verge-us-monitor@9b272841409ab09b5564b02c4dcb33c7fa4d2127/docs/screenshots/events.png)](docs/screenshots/events.png)
+
+### 对比过去 24 小时的稳定性
+
+把「节点稳定性」单独切到 **24 小时**，上方折线图仍保留原来的一小时。点击洛杉矶 01 的柱条，可以看到 69 次复测中有 67 次达标、2 次超限。
+
+[![五个节点的复测达标率柱状图，洛杉矶 01 达标率为 97.1%](https://cdn.jsdelivr.net/gh/CatNum/clash-verge-us-monitor@9b272841409ab09b5564b02c4dcb33c7fa4d2127/docs/screenshots/stability.png)](docs/screenshots/stability.png)
+
+### 看哪些节点偶尔会变慢
+
+圣何塞 02 和西雅图 03 的延迟中位数只差 7 ms。切到列表看 P90，两者相差 **22.2 ms**。P90 表示约九成成功测速的延迟不超过这个值。
+
+[![节点列表，展示切入次数、样本数、失败次数、中位数、波动幅度和 P90](https://cdn.jsdelivr.net/gh/CatNum/clash-verge-us-monitor@9b272841409ab09b5564b02c4dcb33c7fa4d2127/docs/screenshots/comparison.png)](docs/screenshots/comparison.png)
