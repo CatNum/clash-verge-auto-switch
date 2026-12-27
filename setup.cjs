@@ -335,7 +335,7 @@ function request(socketPath, endpoint, target) {
     });
     req.setTimeout(6000, () => req.destroy(new Error('timeout')));
     req.on('error', reject);
-    req.end(target ? JSON.stringify(endpoint === '/configs' ? {path:target} : {name:target}) : undefined);
+    req.end(target ? JSON.stringify(endpoint === '/configs' ? {payload:target} : {name:target}) : undefined);
   });
 }
 async function verify(planned, call, select = false) {
@@ -395,7 +395,7 @@ async function activate(root, active, planned, call) {
   check(rules.rules.length === ruleTargets.length && rules.rules.every((r,i) => r.proxy === ruleTargets[i]),
     '客户端文件与内核的分流规则不一致，请通过客户端重新激活订阅。');
   // GUI 切换模式只更新 config.yaml 和内核，生成文件仍可能保存旧模式。
-  const restoreData = runtime.mode?.toLowerCase() === 'rule' ? null : JSON.stringify({...runtime,mode:'rule'});
+  const restoreData = runtime.mode?.toLowerCase() === 'rule' ? raw : JSON.stringify({...runtime,mode:'rule'});
   runtime.mode = 'rule';
   // 旧版已生成的配置只含美国组，先在临时副本中还原原主组，再交给新扩展。
   if (legacyGroup && runtime['proxy-groups'].some(g => g.name === PARENT)) {
@@ -420,36 +420,26 @@ async function activate(root, active, planned, call) {
     check(live.identity === active.identity && live.text === active.text && regular(source) === raw,
       '应用期间配置已变动，已停止，请检查客户端。');
   };
-  const temp = path.join(root,'us-monitor-' + randomUUID() + '.yaml');
+  // 服务模式下内核与客户端使用不同目录，通过本机 IPC 直接加载内存中的配置。
   assertCurrent();
-  const data = JSON.stringify(runtime);
-  const fd = fs.openSync(temp, 'wx', 0o600);
   try {
-    try { fs.writeFileSync(fd,data); } finally { fs.closeSync(fd); }
-    try {
-      await call('/configs',temp);
-      const state = await verify(planned,call);
-      const previous = groups.proxies[AUTO]?.now;
-      if (legacyGroup && previous && state.region === 'US' &&
-          planned.result.regions.find(r=>r.code==='US').names.includes(previous)) {
-        const endpoint = '/proxies/' + encodeURIComponent(AUTO);
-        if ((await call(endpoint)).now !== previous) {
-          await call(endpoint,previous);
-          check((await call(endpoint)).now === previous, '未能保留原节点。');
-        }
+    await call('/configs',JSON.stringify(runtime));
+    const state = await verify(planned,call);
+    const previous = groups.proxies[AUTO]?.now;
+    if (legacyGroup && previous && state.region === 'US' &&
+        planned.result.regions.find(r=>r.code==='US').names.includes(previous)) {
+      const endpoint = '/proxies/' + encodeURIComponent(AUTO);
+      if ((await call(endpoint)).now !== previous) {
+        await call(endpoint,previous);
+        check((await call(endpoint)).now === previous, '未能保留原节点。');
       }
-      return {...state, activated:true};
-    } catch (error) {
-      assertCurrent();
-      try {
-        if (restoreData) fs.writeFileSync(temp,restoreData);
-        await call('/configs',restoreData ? temp : source);
-      }
-      catch { throw new SetupError('内核重载未确认，请在客户端重新激活原订阅并核对状态。'); }
-      throw error;
     }
-  } finally {
-    fs.unlinkSync(temp);
+    return {...state, activated:true};
+  } catch (error) {
+    assertCurrent();
+    try { await call('/configs',restoreData); }
+    catch { throw new SetupError('内核重载未确认，请在客户端重新激活原订阅并核对状态。'); }
+    throw error;
   }
 }
 

@@ -27,7 +27,7 @@
 ## 启动服务
 
 - **macOS** 在仓库根目录执行 `bash macos/install.sh`。用 `launchctl print "gui/$(id -u)/local.v2free1.us-monitor"` 检查是否运行。默认需要 Clash Verge Rev 服务模式和系统 Python 3。
-- **Windows x64** 默认安装无窗口监控并为当前用户设置登录自启。安装前向用户说明这一行为。使用 [v1.3.0 运行包](https://github.com/CatNum/clash-verge-us-monitor/releases/download/v1.3.0/Clash-US-Windows-x64-v1.3.0.zip)，用 PowerShell 的 `Get-FileHash -Algorithm SHA256` 核对 `99cb1d332ff5a22e533efbf916af9b39cf2f37d9e9d06a8a6a28acee531f3c8f`。不符时停止。解压到独立目录，配置使用本次检出的仓库根目录工具。
+- **Windows x64** 默认安装无窗口监控并为当前用户设置登录自启。安装前向用户说明这一行为。使用 [v1.3.1 运行包](https://github.com/CatNum/clash-verge-us-monitor/releases/download/v1.3.1/Clash-US-Windows-x64-v1.3.1.zip)，用 PowerShell 的 `Get-FileHash -Algorithm SHA256` 核对 `d4ebe5c8fe692089c46083b68150434523bedb2436b53b86d308aa9ee3ea1cb3`。不符时停止。解压到独立目录，配置使用本次检出的仓库根目录工具。
   1. 升级前确认旧版监控已退出。不要按进程名批量结束进程。若已核对旧版的完整路径和进程身份，只处理本次获准升级的实例。
   2. 以当前桌面用户在解压目录的 PowerShell 运行 `./windows/install.ps1`。如使用本地源码构建，先运行 `windows/build.cmd`，再执行同一安装脚本。避免仅双击 EXE 而遗漏登录启动项。不要更改系统执行策略。
   3. 确认脚本已核验端口归属和当前用户启动文件夹中的 `Clash US Monitor.lnk`，目标为 `%LOCALAPPDATA%\Programs\Clash-US-Monitor\US-Monitor.exe`。分别报告后台运行、登录启动项和节点状态。只有用户明确要求仅运行时，才直接启动 EXE 并跳过启动项登记。

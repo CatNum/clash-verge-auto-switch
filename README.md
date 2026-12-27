@@ -9,7 +9,7 @@
 3. [运行实例](#运行实例)
 4. [手动安装与配置](docs/setup.md)
 5. [macOS 安装](macos/README.md)
-6. [Windows x64 下载](https://github.com/CatNum/clash-verge-us-monitor/releases/download/v1.3.0/Clash-US-Windows-x64-v1.3.0.zip)
+6. [Windows x64 下载](https://github.com/CatNum/clash-verge-us-monitor/releases/download/v1.3.1/Clash-US-Windows-x64-v1.3.1.zip)
 7. [打开本机面板](http://127.0.0.1:17896/)
 8. [切换规则与异常排查](docs/switching.md)
 9. [节点稳定性对比](docs/statistics.md)

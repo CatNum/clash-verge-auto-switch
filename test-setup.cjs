@@ -122,7 +122,7 @@ test('缺少节点、冲突、选组不明时不改变配置',()=>{
   }
 });
 
-test('热加载校验失败时恢复内核配置和原脚本，移除临时文件', async t => {
+test('热加载校验失败时恢复内核配置和原脚本，不写临时配置', async t => {
   const {current,plan,install}=require('./setup.cjs');
   const {root,file,script}=fixture(t);
   const active=current(root);
@@ -134,7 +134,7 @@ test('热加载校验失败时恢复内核配置和原脚本，移除临时文�
   async function call(endpoint,target) {
     if(target) {
       reloads.push(target);
-      assert.equal(fs.existsSync(target),true);
+      assert.equal(JSON.parse(target).mode,'rule');
       return;
     }
     if(endpoint==='/configs')return config;
@@ -144,8 +144,8 @@ test('热加载校验失败时恢复内核配置和原脚本，移除临时文�
   }
   await assert.rejects(install(root,active,plan(root,active,{}),call),/simulated reload mismatch/);
   assert.equal(reloads.length,2);
-  assert.equal(reloads[1],runtime);
-  assert.equal(fs.existsSync(reloads[0]),false);
+  assert.deepEqual(JSON.parse(reloads[1]),config);
+  assert.equal(JSON.parse(reloads[0]).rules[0],'MATCH,🌐 监控地区');
   assert.equal(fs.readFileSync(file,'utf8'),script);
   assert.deepEqual(JSON.parse(fs.readFileSync(runtime)),config);
 });
@@ -274,7 +274,7 @@ test('已在界面切到规则模式，生成文件仍为全局模式时热加�
   fs.writeFileSync(path.join(f.root,'config.yaml'),'mode: rule\n');
   const reloads=[];
   async function call(url,target) {
-    if (target) return reloads.push(JSON.parse(fs.readFileSync(target,'utf8')));
+    if (target) return reloads.push(JSON.parse(target));
     if (url==='/configs') return {mode:'rule','mixed-port':7891};
     if (url==='/proxies') return {proxies:{Custom:{}}};
     if (url==='/rules') return {rules:[{proxy:'Custom'}]};
