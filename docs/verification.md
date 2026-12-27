@@ -1,6 +1,8 @@
 # 安装验证记录
 
-[返回首页](../README.md) · [安装与配置](setup.md) · [监控实例](switching.md)
+1. [返回首页](../README.md)
+2. [安装与配置](setup.md)
+3. [监控实例](switching.md)
 
 ## macOS 隔离环境
 
@@ -15,7 +17,8 @@
 
 ## Windows Server 2022
 
-[查看 v1.2.0 的 GitHub Actions 运行记录](https://github.com/CatNum/clash-verge-us-monitor/actions/runs/52081285081) · [查看测试步骤](../.github/workflows/windows-monitor.yml)
+1. [v1.2.0 测试记录](https://github.com/CatNum/clash-verge-us-monitor/actions/runs/52081285081)
+2. [查看测试步骤](../.github/workflows/windows-monitor.yml)
 
 Windows 测试机下载发布包、核对文件校验值，并验证以下行为。
 

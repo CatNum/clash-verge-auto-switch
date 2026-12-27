@@ -2,8 +2,6 @@
 
 只在美国节点连接慢或拨号失败时复测，**不做周期测速**。需要换节点时优先选低倍率节点，本机面板会记录切换原因和前后延迟。
 
-[Windows x64 免编译包](https://github.com/CatNum/clash-verge-us-monitor/releases/download/v1.2.0/Clash-US-Windows-x64-v1.2.0.zip) · [macOS 安装](macos/README.md) · [手动配置](docs/setup.md) · [打开本机面板](http://127.0.0.1:17896/)
-
 ## 一句话安装
 
 先在 Clash Verge Rev 中启用含美国节点的订阅，选择规则模式。把下面这句话发给能操作本机的 AI Agent，无需提供订阅链接或密码。
@@ -20,4 +18,13 @@
 
 ![监控面板显示一小时内的三次切换及切换前后的节点和延迟](docs/screenshots/overview.png)
 
-[为什么有时不切换？](docs/switching.md) · [哪个节点更稳定？](docs/statistics.md) · [安装验证记录](docs/verification.md) · [Agent 安装指南](AGENTS.md)
+## 目录
+
+1. [手动安装与配置](docs/setup.md)
+2. [macOS 安装](macos/README.md)
+3. [Windows x64 下载](https://github.com/CatNum/clash-verge-us-monitor/releases/download/v1.2.0/Clash-US-Windows-x64-v1.2.0.zip)
+4. [打开本机面板](http://127.0.0.1:17896/)
+5. [切换规则与异常排查](docs/switching.md)
+6. [节点稳定性对比](docs/statistics.md)
+7. [安装验证记录](docs/verification.md)
+8. [AI Agent 安装指南](AGENTS.md)

@@ -1,6 +1,9 @@
 # 安装与配置
 
-[返回首页](../README.md) · [macOS 服务](../macos/README.md) · [Windows 服务](../windows/README.md) · [安装验证](verification.md)
+1. [返回首页](../README.md)
+2. [macOS 服务](../macos/README.md)
+3. [Windows 服务](../windows/README.md)
+4. [安装验证](verification.md)
 
 首次安装分两步，先让当前订阅支持美国节点自动切换，再启动后台监控。已有可用的订阅扩展、只想升级监控程序时，直接看对应平台的服务说明。
 
