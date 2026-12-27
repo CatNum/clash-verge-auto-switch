@@ -1,4 +1,4 @@
-module local/us-monitor
+module local/clash-verge-auto-switch
 
 go 1.23.0
 

@@ -42,7 +42,7 @@ node setup.cjs verify
 | 平台 | 操作 |
 | --- | --- |
 | [macOS](../macos/README.md) | 在仓库根目录执行 `bash macos/install.sh`，由当前用户的 LaunchAgent 启动服务。 |
-| [Windows x64](../windows/README.md) | 下载 [免编译包](https://github.com/CatNum/clash-verge-us-monitor/releases/download/v1.3.2/Clash-US-Windows-x64-v1.3.2.zip)，完整解压，在解压目录用 PowerShell 运行 `./windows/install.ps1`，登记当前用户登录自启。只双击 EXE 不会登记启动项。 |
+| [Windows x64](../windows/README.md) | 下载 [免编译包](https://github.com/CatNum/clash-verge-auto-switch/releases/download/v1.3.3/Clash-Verge-Auto-Switch-Windows-x64-v1.3.3.zip)，完整解压，在解压目录用 PowerShell 运行 `./windows/install.ps1`，登记当前用户登录自启。只双击 EXE 不会登记启动项。 |
 
 打开[本机监控页面](http://127.0.0.1:17896/)检查当前节点。首次触发测速前，延迟可以为空。关闭浏览器不会停止后台监控。
 
@@ -54,25 +54,25 @@ node setup.cjs verify
 
 打开 Clash Verge Rev，点左侧 **首页**。找到 **代理模式** 卡片，点里面的 **规则**。按钮变蓝就选好了。左侧菜单里的「规则」用来查看规则列表，无需点它。
 
-[![首页的代理模式卡片中，规则按钮显示为蓝色](https://cdn.jsdelivr.net/gh/CatNum/clash-verge-us-monitor@d837f44c6010b0b3743e5ad8ee66ed1abe389a44/docs/screenshots/01-rule-mode.png)](screenshots/01-rule-mode.png)
+[![首页的代理模式卡片中，规则按钮显示为蓝色](https://cdn.jsdelivr.net/gh/CatNum/clash-verge-auto-switch@d837f44c6010b0b3743e5ad8ee66ed1abe389a44/docs/screenshots/01-rule-mode.png)](screenshots/01-rule-mode.png)
 
 ### 第二步　选择出口地区和对应的节点组
 
 打开[本机监控页](http://127.0.0.1:17896/)，在顶部 **出口地区** 选择国家或地区，再点 **应用地区**。只列出订阅中已识别到节点的地区。下面演示从英国切到新加坡，点击前仍使用原节点。
 
-[![出口地区选择新加坡，点击应用地区](https://cdn.jsdelivr.net/gh/CatNum/clash-verge-us-monitor@8d777cee0668027db9db14c9ee039114b177829a/docs/screenshots/region.png)](screenshots/region.png)
+[![出口地区选择新加坡，点击应用地区](https://cdn.jsdelivr.net/gh/CatNum/clash-verge-auto-switch@8d777cee0668027db9db14c9ee039114b177829a/docs/screenshots/region.png)](screenshots/region.png)
 
 回到 Clash Verge Rev，按刚才选的地区操作。以下截图以美国为例。选择新加坡时，请选「🇸🇬 新加坡节点」和「♻️ 新加坡自动故障转移」，英国同理。
 
 在首页找到 **当前节点** 卡片，点 **代理组** 右边的小三角，选择对应地区的节点组。如果已经选中，收起列表继续下一步。
 
-[![展开当前节点卡片中的代理组列表，选择美国节点](https://cdn.jsdelivr.net/gh/CatNum/clash-verge-us-monitor@d837f44c6010b0b3743e5ad8ee66ed1abe389a44/docs/screenshots/02-us-group.png)](screenshots/02-us-group.png)
+[![展开当前节点卡片中的代理组列表，选择美国节点](https://cdn.jsdelivr.net/gh/CatNum/clash-verge-auto-switch@d837f44c6010b0b3743e5ad8ee66ed1abe389a44/docs/screenshots/02-us-group.png)](screenshots/02-us-group.png)
 
 ### 第三步　选择自动切换或手动固定
 
 点 **节点** 右边的小三角。推荐选该地区的 **自动故障转移**，已选中就不用再点。想固定使用某个节点，直接选它的名字即可，自动切换会暂停。要恢复，选回同组里的 **自动故障转移**。
 
-[![展开节点列表，红框 2 标记自动切换，红框 3 标记手动固定的示例节点](https://cdn.jsdelivr.net/gh/CatNum/clash-verge-us-monitor@d837f44c6010b0b3743e5ad8ee66ed1abe389a44/docs/screenshots/03-node-choice.png)](screenshots/03-node-choice.png)
+[![展开节点列表，红框 2 标记自动切换，红框 3 标记手动固定的示例节点](https://cdn.jsdelivr.net/gh/CatNum/clash-verge-auto-switch@d837f44c6010b0b3743e5ad8ee66ed1abe389a44/docs/screenshots/03-node-choice.png)](screenshots/03-node-choice.png)
 
 如果首页没有「当前节点」卡片，点左侧 **代理**，展开对应的地区节点组，再按第三步选择。具体节点名称以你的订阅为准。
 

@@ -233,7 +233,11 @@ func logFile() string {
 	if err != nil {
 		return ""
 	}
-	dir = filepath.Join(dir, "Clash-US-Monitor")
+	legacy := filepath.Join(dir, "Clash-US-Monitor")
+	dir = filepath.Join(dir, "Clash-Verge-Auto-Switch")
+	if info, err := os.Stat(legacy); err == nil && info.IsDir() {
+		dir = legacy
+	}
 	if os.MkdirAll(dir, 0700) != nil {
 		return ""
 	}

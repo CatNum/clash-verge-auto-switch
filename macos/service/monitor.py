@@ -495,7 +495,7 @@ PANEL = ('127.0.0.1', 17896)
 PAGE = r"""<!doctype html>
 <html lang="zh-CN"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>节点监控</title><link rel="icon" href="data:,">
+<title>Clash Verge Rev 多地区自动切换</title><link rel="icon" href="data:,">
 <style>
 :root{color-scheme:light dark;--bg:#f1f5f9;--surface:#fff;--ink:#192f47;--sub:#586e83;--edge:#dce5ef;--tone:#067869;--warm:#a85609;--hot:#c13e32;--blue:#315ccc;--wash:#eff4ff;--soft:#f6f9fc}
 @media(prefers-color-scheme:dark){:root{--bg:#111923;--surface:#1c2838;--ink:#f0f6ff;--sub:#afc1d5;--edge:#384c62;--tone:#61d5b9;--warm:#ffbf68;--hot:#ff9483;--blue:#99baff;--wash:#273e62;--soft:#182333}}
@@ -506,6 +506,7 @@ h1,h2,h3,p{margin:0}h1{font-size:clamp(18px,3vw,25px);font-weight:600;overflow-w
 header,section,.flex,.legend,nav,summary,.loghead,label{display:flex;align-items:center;gap:10px}
 header,section,.loghead,.apart{justify-content:space-between}
 header,.sub,.legend,.loghead,.hint{font-size:12px;color:var(--sub)}
+header{flex-wrap:wrap}
 header span{display:flex;align-items:center;gap:7px;font-size:13px}
 header svg{color:var(--accent,var(--sub));width:19px;height:19px}
 section{margin:6px 0 20px}
@@ -696,8 +697,8 @@ button.barGrid:focus-visible{outline-offset:-2px}
 @media(max-width:550px){#regionBox{gap:8px;padding:12px}#regionBox label{width:100%}#regionSelect{flex:1;min-width:0}#regionNote{flex-basis:100%}}
 </style></head>
 <body><main>
-<header><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12h5l4-9 4 18 4-9h5"/></svg>当前节点</span><time>读取中…</time></header>
-<section aria-live="polite"><h1>—</h1><output aria-label="最近延迟"><bdi>—</bdi><small hidden>ms</small></output></section>
+<header><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12h5l4-9 4 18 4-9h5"/></svg>Clash Verge Rev 多地区自动切换</span><time>读取中…</time></header>
+<section aria-label="当前节点" aria-live="polite"><h1>—</h1><output aria-label="最近延迟"><bdi>—</bdi><small hidden>ms</small></output></section>
 <div id="regionBox">
 <label for="regionSelect">出口地区</label>
 <select id="regionSelect" disabled><option>读取地区…</option></select>
@@ -956,6 +957,7 @@ function render(list){
 $('#only').addEventListener('change',()=>{render(rows);$('#recent ol').scrollTop=0});
 $('#errorsOnly').onchange=()=>{render(rows);$('#recent ol').scrollTop=0};
 if(innerHeight<300)$('#recent').open=false;
+const productName=document.title;
 function show(node,ms,at){
   const valid=ms>0, value=valid?String(ms):at?'失败':'—';
   let stamp=node?'等待测速':'暂时无法读取';
@@ -965,7 +967,7 @@ function show(node,ms,at){
   $('time').textContent=stamp;
   $('bdi').textContent=value;
   $('small').hidden=!valid;
-  document.title=value+(valid?' ms':'')+' · '+(node||'未连接');
+  document.title=value+(valid?' ms':'')+' · '+(node||'未连接')+' · '+productName;
 }
 const regionSelect=$('#regionSelect'),regionSave=$('#regionSave'),regionNote=$('#regionNote');
 let choices=[],activeCode='',changing=false,menuVersion=0,loadedAt=0;

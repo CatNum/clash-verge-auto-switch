@@ -1,4 +1,4 @@
-name: Windows monitor check
+name: Clash Verge Auto Switch · Windows
 on:
   workflow_dispatch:
 permissions:
@@ -25,31 +25,42 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $guide = Get-Content -Raw -Encoding UTF8 AGENTS.md
-          $url = [regex]::Match($guide, 'https://github.com/CatNum/clash-verge-us-monitor/releases/download/[^)]+\.zip').Value
+          $url = [regex]::Match($guide, 'https://github.com/CatNum/clash-verge-auto-switch/releases/download/[^)]+\.zip').Value
           $hash = [regex]::Match($guide, '[a-f0-9]{64}').Value
           Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile monitor.zip
           if ((Get-FileHash monitor.zip).Hash -ne $hash) { throw 'ZIP hash mismatch' }
           Expand-Archive monitor.zip -DestinationPath 'package test'
           Set-Location 'package test/windows'
-          $bytes = [IO.File]::ReadAllBytes((Resolve-Path US-Monitor.exe).Path)
+          $bytes = [IO.File]::ReadAllBytes((Resolve-Path Clash-Verge-Auto-Switch.exe).Path)
           $pe = [BitConverter]::ToInt32($bytes, 60)
           if ([BitConverter]::ToUInt16($bytes, $pe + 24 + 68) -ne 2) { throw 'Not a Windows GUI executable' }
+          $startup = [Environment]::GetFolderPath('Startup', 'Create')
+          $legacyLink = Join-Path $startup 'Clash US Monitor.lnk'
+          $legacy = (New-Object -ComObject WScript.Shell).CreateShortcut($legacyLink)
+          $legacy.TargetPath = Join-Path $env:LOCALAPPDATA 'Programs\Clash-US-Monitor\US-Monitor.exe'
+          $legacy.Save()
+          $oldData = Join-Path $env:LOCALAPPDATA 'Clash-US-Monitor'
+          [void][IO.Directory]::CreateDirectory($oldData)
           .\install.ps1
-          $first = Get-Process -Name US-Monitor
+          if (Test-Path -LiteralPath $legacyLink) { throw 'Old login shortcut still active' }
+          $first = Get-Process -Name Clash-Verge-Auto-Switch
           .\install.ps1
-          $second = @(Get-Process -Name US-Monitor)
+          $second = @(Get-Process -Name Clash-Verge-Auto-Switch)
           if ($second.Count -ne 1 -or $second[0].Id -ne $first.Id) { throw 'Duplicate launch' }
-          $target = Join-Path $env:LOCALAPPDATA 'Programs\Clash-US-Monitor\US-Monitor.exe'
-          $link = Join-Path ([Environment]::GetFolderPath('Startup')) 'Clash US Monitor.lnk'
+          $target = Join-Path $env:LOCALAPPDATA 'Programs\Clash-Verge-Auto-Switch\Clash-Verge-Auto-Switch.exe'
+          $link = Join-Path ([Environment]::GetFolderPath('Startup')) 'Clash Verge Auto Switch.lnk'
           $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut($link)
           if ($first.Path -ne $target -or $shortcut.TargetPath -ne $target -or $shortcut.Arguments) { throw 'Wrong shortcut' }
+          if (!(Test-Path -LiteralPath (Join-Path $oldData 'statistics\start.json'))) { throw 'Old history directory not reused' }
           if ($first.MainWindowHandle -ne 0) { throw 'Unexpected window' }
           $first.Kill()
           $first.WaitForExit()
           Start-Process -FilePath $link
           Start-Sleep -Seconds 3
-          $restarted = Get-Process -Name US-Monitor
+          $restarted = Get-Process -Name Clash-Verge-Auto-Switch
           if ($restarted.Path -ne $target -or $restarted.MainWindowHandle -ne 0) { throw 'Shortcut failed' }
           $response = Invoke-WebRequest -UseBasicParsing -Uri 'http://127.0.0.1:17896/status'
           if ($response.StatusCode -ne 200) { throw 'Panel unavailable' }
+          $html = Invoke-WebRequest -UseBasicParsing -Uri 'http://127.0.0.1:17896/'
+          if ($html.Content -notmatch '<title>Clash Verge Rev ') { throw 'Incorrect panel title' }
           Write-Output 'Verified GUI subsystem, repeat install, login shortcut launch and status endpoint.'

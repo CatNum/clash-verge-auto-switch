@@ -27,10 +27,10 @@
 ## 启动服务
 
 - **macOS** 在仓库根目录执行 `bash macos/install.sh`。用 `launchctl print "gui/$(id -u)/local.v2free1.us-monitor"` 检查是否运行。默认需要 Clash Verge Rev 服务模式和系统 Python 3。
-- **Windows x64** 默认安装无窗口监控并为当前用户设置登录自启。安装前向用户说明这一行为。使用 [v1.3.2 运行包](https://github.com/CatNum/clash-verge-us-monitor/releases/download/v1.3.2/Clash-US-Windows-x64-v1.3.2.zip)，用 PowerShell 的 `Get-FileHash -Algorithm SHA256` 核对 `7692723253142608f139728f73f740d3d137e27e0950fb26d9c7d0112356b332`。不符时停止。解压到独立目录，配置使用本次检出的仓库根目录工具。
-  1. 升级前确认旧版监控已退出。不要按进程名批量结束进程。若已核对旧版的完整路径和进程身份，只处理本次获准升级的实例。
+- **Windows x64** 默认安装无窗口监控并为当前用户设置登录自启。安装前向用户说明这一行为。使用 [v1.3.3 运行包](https://github.com/CatNum/clash-verge-auto-switch/releases/download/v1.3.3/Clash-Verge-Auto-Switch-Windows-x64-v1.3.3.zip)，用 PowerShell 的 `Get-FileHash -Algorithm SHA256` 核对 `ffb629ae1e77edf80c021e4c3a4ff80116a3da279c8b9e0bcecf01f1059f193d`。不符时停止。解压到独立目录，配置使用本次检出的仓库根目录工具。
+  1. 升级前确认旧版监控已退出。v1.3.2 及更早版本的进程名为 `US-Monitor.exe`。不要按进程名批量结束进程。若已核对旧版的完整路径和进程身份，只处理本次获准升级的实例。
   2. 以当前桌面用户在解压目录的 PowerShell 运行 `./windows/install.ps1`。如使用本地源码构建，先运行 `windows/build.cmd`，再执行同一安装脚本。避免仅双击 EXE 而遗漏登录启动项。不要更改系统执行策略。
-  3. 确认脚本已核验端口归属和当前用户启动文件夹中的 `Clash US Monitor.lnk`，目标为 `%LOCALAPPDATA%\Programs\Clash-US-Monitor\US-Monitor.exe`。分别报告后台运行、登录启动项和节点状态。只有用户明确要求仅运行时，才直接启动 EXE 并跳过启动项登记。
+  3. 确认脚本已核验端口归属和当前用户启动文件夹中的 `Clash Verge Auto Switch.lnk`，目标为 `%LOCALAPPDATA%\Programs\Clash-Verge-Auto-Switch\Clash-Verge-Auto-Switch.exe`。分别报告后台运行、登录启动项和节点状态。只有用户明确要求仅运行时，才直接启动 EXE 并跳过启动项登记。
 - 访问 `http://127.0.0.1:17896/status` 确认 node 有值，仅报告是否就绪。再读取 `/regions` 确认地区列表已加载，核对 `/status` 的 region 与 verify 结果一致。未指定地区时保留当前选择。不主动调用测速接口。没有测速记录时 ms 可以为空。简短报告平台、节点数、实际重定向规则数、服务状态和本次备份编号。区分“已写入”“内核已生效”“监控已运行”。
 - 回滚时在同一订阅上执行 `node setup.cjs restore --backup 编号`，再用客户端重新激活订阅。只停用本次新装的监控服务，保留原有服务与统计数据。原脚本已被用户修改时不要强行覆盖。
 
@@ -42,6 +42,6 @@
 2. [选择对应地区节点组](docs/screenshots/02-us-group.png)　在[本机监控页](http://127.0.0.1:17896/)选「出口地区」并点「应用地区」，回到首页「当前节点」卡片，展开「代理组」选择对应地区的节点组。截图以美国为例，文字按实际生效的地区说明。
 3. [选择自动或手动](docs/screenshots/03-node-choice.png)　展开下方「节点」，推荐选对应地区的自动故障转移。选具体节点会暂停自动切换，选回自动项即可恢复。
 
-使用本次检出目录中的三张 PNG，优先内嵌显示或作为图片附件发送。支持本地 Markdown 图片时用实际绝对路径。保留完整窗口，不裁成局部图，不截取安装用户的界面。对话不支持图片且有桌面权限时，用系统图片查看器按顺序打开三张图。两种方式都不可用时，提供[完整图文教程](https://github.com/CatNum/clash-verge-us-monitor#安装后如何选节点)链接和上述三步简述。
+使用本次检出目录中的三张 PNG，优先内嵌显示或作为图片附件发送。支持本地 Markdown 图片时用实际绝对路径。保留完整窗口，不裁成局部图，不截取安装用户的界面。对话不支持图片且有桌面权限时，用系统图片查看器按顺序打开三张图。两种方式都不可用时，提供[完整图文教程](https://github.com/CatNum/clash-verge-auto-switch#安装后如何选节点)链接和上述三步简述。
 
 如果只有一个合格节点，在第三步说明「目前没有备用节点可切换」。

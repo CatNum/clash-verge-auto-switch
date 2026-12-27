@@ -1,5 +1,5 @@
 {
-  "name": "clash-verge-us-monitor-setup",
+  "name": "clash-verge-auto-switch-setup",
   "private": true,
   "engines": { "node": ">=20" },
   "dependencies": { "js-yaml": "4.3.2" }
