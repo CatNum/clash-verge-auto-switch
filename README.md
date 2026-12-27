@@ -1,10 +1,24 @@
 # Clash Verge Rev 美国节点监控
 
-把这个仓库的链接发给能操作目标电脑的 AI Agent，让它读取 [AGENTS.md](AGENTS.md)，识别当前订阅、安装监控并验证结果。无需发送订阅链接或提供服务器密码。如果 Agent 只把网址当作网页摘要，可以直接发这句话。
+## 用一句话让 AI Agent 安装
 
-> 请按 https://github.com/CatNum/clash-verge-us-monitor 的 AGENTS.md 在这台电脑安装并验证。保留现有网络设置和自定义脚本，遇到无法判断的分组再问我。
+在目标电脑上打开能读写本机文件、运行命令的 AI Agent，复制下面这一整句话发送给它。
 
-适用于 macOS 和 Windows x64。先在 Clash Verge Rev 中导入并激活自己的订阅。Agent 需要本机读写和运行命令的权限。仅能浏览网页的聊天机器人无法应用本机配置。
+```text
+帮我安装并自动配置 https://github.com/CatNum/clash-verge-us-monitor
+```
+
+请保留“安装并自动配置”这几个字。只发送网址时，Agent 可能只会介绍仓库。无需向 Agent 发送订阅链接或密码。
+
+**安装前**，请在 macOS 或 Windows x64 上启动 Clash Verge Rev，激活包含美国节点的订阅并使用规则模式。配置工具需要 Node.js 20+ 和 npm。macOS 还需开启服务模式并提供系统 Python 3。
+
+Agent 会按 [AGENTS.md](AGENTS.md) 识别当前订阅，备份并合并扩展脚本，将指向主代理组的规则改走美国组，然后验证配置、启动监控。重载可能短暂影响连接。安装完成后可打开[本机监控页面](http://127.0.0.1:17896/)。
+
+### 全新安装实测
+
+在 macOS 隔离环境中，测试开始时没有项目源码、项目依赖或监控服务。新开的 Codex Agent 只收到上面这一句话，便从 GitHub 克隆了[测试版本](https://github.com/CatNum/clash-verge-us-monitor/commit/1f5fb593b24da95cc38da39552bada73f8092bd6)，安装依赖并完成配置。它从 7 个模拟节点中筛出 4 个，重定向 3 条规则，保留了原有自定义脚本、直连规则和其他分流规则。内核验证通过，监控服务和页面均可用。
+
+测试使用真实的 Mihomo 内核和监控程序，订阅、系统服务管理及端口映射采用模拟环境。未验证系统重启后的自启动、Windows 实机安装或真实节点的联网质量。
 
 ## 自动识别什么
 
