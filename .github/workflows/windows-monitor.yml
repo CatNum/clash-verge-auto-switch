@@ -1,0 +1,49 @@
+name: Windows monitor check
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  startup:
+    runs-on: windows-2022
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run Windows tests and build
+        shell: powershell
+        run: .\windows\build.cmd
+      - name: Verify published package and current-user startup
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $guide = Get-Content -Raw -Encoding UTF8 AGENTS.md
+          $url = [regex]::Match($guide, 'https://github.com/CatNum/clash-verge-us-monitor/releases/download/[^)]+\.zip').Value
+          $hash = [regex]::Match($guide, '[a-f0-9]{64}').Value
+          Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile monitor.zip
+          if ((Get-FileHash monitor.zip).Hash -ne $hash) { throw 'ZIP hash mismatch' }
+          Expand-Archive monitor.zip -DestinationPath 'package test'
+          Set-Location 'package test/windows'
+          $bytes = [IO.File]::ReadAllBytes((Resolve-Path US-Monitor.exe).Path)
+          $pe = [BitConverter]::ToInt32($bytes, 60)
+          if ([BitConverter]::ToUInt16($bytes, $pe + 24 + 68) -ne 2) { throw 'Not a Windows GUI executable' }
+          .\install.ps1
+          $first = Get-Process -Name US-Monitor
+          .\install.ps1
+          $second = @(Get-Process -Name US-Monitor)
+          if ($second.Count -ne 1 -or $second[0].Id -ne $first.Id) { throw 'Duplicate launch' }
+          $target = Join-Path $env:LOCALAPPDATA 'Programs\Clash-US-Monitor\US-Monitor.exe'
+          $link = Join-Path ([Environment]::GetFolderPath('Startup')) 'Clash US Monitor.lnk'
+          $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut($link)
+          if ($first.Path -ne $target -or $shortcut.TargetPath -ne $target -or $shortcut.Arguments) { throw 'Wrong shortcut' }
+          if ($first.MainWindowHandle -ne 0) { throw 'Unexpected window' }
+          $first.Kill()
+          $first.WaitForExit()
+          Start-Process -FilePath $link
+          Start-Sleep -Seconds 3
+          $restarted = Get-Process -Name US-Monitor
+          if ($restarted.Path -ne $target -or $restarted.MainWindowHandle -ne 0) { throw 'Shortcut failed' }
+          $response = Invoke-WebRequest -UseBasicParsing -Uri 'http://127.0.0.1:17896/status'
+          if ($response.StatusCode -ne 200) { throw 'Panel unavailable' }
+          Write-Output 'Verified GUI subsystem, repeat install, login shortcut launch and status endpoint.'

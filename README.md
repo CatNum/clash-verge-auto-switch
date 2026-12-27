@@ -12,7 +12,7 @@
 
 **安装前**，请在 macOS 或 Windows x64 上启动 Clash Verge Rev，激活包含美国节点的订阅并使用规则模式。配置工具需要 Node.js 20+ 和 npm。macOS 还需开启服务模式并提供系统 Python 3。
 
-Agent 会按 [AGENTS.md](AGENTS.md) 识别当前订阅，备份并合并扩展脚本，将指向主代理组的规则改走美国组，然后验证配置、启动监控。重载可能短暂影响连接。安装完成后可打开[本机监控页面](http://127.0.0.1:17896/)。
+Agent 会按 [AGENTS.md](AGENTS.md) 识别当前订阅，备份并合并扩展脚本，将指向主代理组的规则改走美国组，然后验证配置、启动监控。重载可能短暂影响连接。Windows 版会为当前用户设置登录自启，后台运行时不会弹出终端。安装完成后可打开[本机监控页面](http://127.0.0.1:17896/)。
 
 ### 全新安装实测
 
@@ -53,7 +53,7 @@ node setup.cjs verify
 | 平台 | 启动方法 |
 | --- | --- |
 | [macOS](macos/README.md) | 服务模式，执行 `bash macos/install.sh` |
-| [Windows](windows/README.md) | 下载 [Windows x64 运行包](https://github.com/CatNum/clash-verge-us-monitor/releases/download/v1.1.1/Clash-US-Windows-x64-d5ad0c9.zip)，只运行其中的 `windows/US-Monitor.exe`。使用本仓库最新的安装工具配置订阅 |
+| [Windows](windows/README.md) | 下载 [Windows x64 运行包](https://github.com/CatNum/clash-verge-us-monitor/releases/download/v1.2.0/Clash-US-Windows-x64-v1.2.0.zip)，解压后用 PowerShell 运行一次 `./windows/install.ps1`。脚本会立即启动监控，并设置当前用户登录时无窗口启动。 |
 
 仓库中的 `rules.yaml`、`settings-reference.yaml` 和 `global-merge.yaml` 是可选示例，自动安装不会套用。若只需手动安装订阅扩展，可在客户端中使用对应平台的 `clash-verge/profile.js`，已有自定义脚本时请用上述合并工具。
 

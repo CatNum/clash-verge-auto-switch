@@ -14,11 +14,14 @@
 1. 保留用户的端口、TUN、DNS、局域网、绕过清单、其他分组与规则。不要直接套用仓库的 settings、rules 或 merge 示例。说明会将指向主代理组的规则重定向到美国组，重载可能影响连接。用户授权安装后，使用与预检相同的参数执行 `node setup.cjs install`。工具会备份并合并当前订阅的扩展，经本机控制接口加载，再校验实际生效的分组、节点与规则。记录返回的 backup 编号。订阅自动更新后由扩展重新选点。
 2. 如果本机未开启规则模式或没有可用的本地控制接口，先按用户授权在客户端中处理。不要开启外部网络控制接口。用户已有手动选择时保留它，只有用户要求启用自动组时才执行 `node setup.cjs select`。客户端自动测速开启或统一延迟关闭时，说明其影响并按用户意愿处理，不能用仓库模板覆盖整个客户端设置。
 3. 仅当热加载不适用、且已确认本机的主组与节点匹配时，使用 `node setup.cjs apply` 写入扩展并记录 backup。通过客户端重新激活当前订阅，再执行 `node setup.cjs verify`。不要在 Node 中运行用户的 JavaScript，不要修改生成的 clash-verge.yaml。控制接口不可达时不能宣称生效。若客户端重载失败，按本次 backup 恢复脚本并重新激活原配置。
-4. `node setup.cjs verify` 必须返回 `verified:true`。再安装或启动下方对应平台的监控程序。若已运行同一版本，直接复用。不要启动第二个监控进程，不要终止占用端口的其他程序。
+4. `node setup.cjs verify` 必须返回 `verified:true`。再安装或启动下方对应平台的监控程序。若已运行同一版本，复用该进程，Windows 仍须核对当前用户的登录启动项。不要启动第二个监控进程，不要终止占用端口的其他程序。
 
 ## 启动服务
 
 - **macOS** 在仓库根目录执行 `bash macos/install.sh`。用 `launchctl print "gui/$(id -u)/local.v2free1.us-monitor"` 检查是否运行。默认需要 Clash Verge Rev 服务模式和系统 Python 3。
-- **Windows x64** 使用 [已核对的 v1.1.1 运行包](https://github.com/CatNum/clash-verge-us-monitor/releases/download/v1.1.1/Clash-US-Windows-x64-d5ad0c9.zip)。用 PowerShell 的 `Get-FileHash -Algorithm SHA256` 对照 `a50ef2fa58ba74b5eb3c480577e2d3893cd5ec7762e26bb6b07fd107a74e5ae5`，不符时停止。解压到用户应用目录下的独立版本目录，运行 `windows/US-Monitor.exe`。只用包内监控程序，配置使用本次检出的仓库根目录工具。不要用旧包中的 profile.js 覆盖新脚本。已有 Go 环境也可按 windows/README.md 在本机编译。
+- **Windows x64** 默认安装无窗口监控并为当前用户设置登录自启。安装前向用户说明这一行为。使用 [v1.2.0 运行包](https://github.com/CatNum/clash-verge-us-monitor/releases/download/v1.2.0/Clash-US-Windows-x64-v1.2.0.zip)，用 PowerShell 的 `Get-FileHash -Algorithm SHA256` 核对 `100da3304eec7a3ff5283ab55e08e22d286127955d6b6f201a317b572d6894c6`。不符时停止。解压到独立目录，配置使用本次检出的仓库根目录工具。
+  1. 升级前确认旧版监控已退出。不要按进程名批量结束进程。若已核对旧版的完整路径和进程身份，只处理本次获准升级的实例。
+  2. 以当前桌面用户在解压目录的 PowerShell 运行 `./windows/install.ps1`。如使用本地源码构建，先运行 `windows/build.cmd`，再执行同一安装脚本。避免仅双击 EXE 而遗漏登录启动项。不要更改系统执行策略。
+  3. 确认脚本已核验端口归属和当前用户启动文件夹中的 `Clash US Monitor.lnk`，目标为 `%LOCALAPPDATA%\Programs\Clash-US-Monitor\US-Monitor.exe`。分别报告后台运行、登录启动项和节点状态。只有用户明确要求仅运行时，才直接启动 EXE 并跳过启动项登记。
 - 访问 `http://127.0.0.1:17896/status` 确认 node 有值，仅报告是否就绪。不主动调用测速接口。没有测速记录时 ms 可以为空。报告平台、节点数、实际重定向规则数、服务状态、页面地址和本次备份编号。区分“已写入”“内核已生效”“监控已运行”。
 - 回滚时在同一订阅上执行 `node setup.cjs restore --backup 编号`，再用客户端重新激活订阅。只停用本次新装的监控服务，保留原有服务与统计数据。原脚本已被用户修改时不要强行覆盖。
