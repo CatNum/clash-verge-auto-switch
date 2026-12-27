@@ -19,3 +19,7 @@ verge.yaml
 dns_config.yaml
 *.local.*
 statistics/
+
+node_modules/
+setup-backups/
+us-monitor-*.yaml

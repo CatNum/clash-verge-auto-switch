@@ -9,7 +9,7 @@ const names = ['🇺🇸 10倍率-美国A', '🇺🇸 美国Z', '🇺🇸 2倍�
   '🇺🇸 2倍率-美国A', '🇺🇸 0.5倍率-美国M', '🇺🇸 不限流量美国', '🇯🇵 日本', '🇺🇸 5倍率-美国B'];
 const expected = [1,3,2,4,8,0].map(i => names[i]);
 const conf = main({
-  proxies: names.map(name => ({name, type: 'direct'})),
+  proxies: names.map(name => ({name, type: 'ss'})),
   'proxy-groups': [{name:'🔰节点选择', type:'select', proxies:['DIRECT']}],
   rules: ['DOMAIN,local.test,DIRECT', 'MATCH,🔰节点选择']
 });
@@ -21,4 +21,15 @@ assert.equal(conf['proxy-groups'][2].type, 'fallback');
 assert.equal(conf['proxy-groups'][2].interval, 0);
 assert.deepEqual(conf.rules, ['DOMAIN,local.test,DIRECT', 'MATCH,🇺🇸 美国节点']);
 assert.equal(main(conf)['proxy-groups'].length, 3);
-console.log('OK');
+const varied = main({
+  proxies: ['USA 02','🇺🇸 Fast','美國 03','Los Angeles 1','AUS','Russia','JP','Us-1'].map(name=>({name})),
+  'proxy-providers': {local:{type:'inline',payload:[{name:'美国05'}]}},
+  'proxy-groups': [{name:'出口 [A]+',type:'select'},{name:'Music',type:'select'}],
+  rules:['IP-CIDR,10.0.0.0/8,DIRECT,no-resolve','DOMAIN,test.invalid,Music','DOMAIN,us.test,出口 [A]+,no-resolve','MATCH,出口 [A]+']
+});
+assert.deepEqual(Array.from(varied['proxy-providers']['US-OnDemand'].payload,p=>p.name),
+  ['USA 02','🇺🇸 Fast','美國 03','Los Angeles 1','Us-1','美国05']);
+assert.deepEqual(varied.rules,['IP-CIDR,10.0.0.0/8,DIRECT,no-resolve','DOMAIN,test.invalid,Music',
+  'DOMAIN,us.test,🇺🇸 美国节点,no-resolve','MATCH,🇺🇸 美国节点']);
+assert.equal(varied['proxy-providers'].local.payload.length,1);
+console.log('PASS adaptive profile, rule preservation, stable order, idempotence');

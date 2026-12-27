@@ -1,25 +1,47 @@
 # Clash Verge Rev 美国节点监控
 
-两个目录都包含订阅扩展脚本、规则、设置参考和监控服务。择一恢复即可。监控和页面在同一进程内运行，启动后打开 [本机节点页面](http://127.0.0.1:17896/)。
+把这个仓库的链接发给能操作目标电脑的 AI Agent，让它读取 [AGENTS.md](AGENTS.md)，识别当前订阅、安装监控并验证结果。无需发送订阅链接或提供服务器密码。如果 Agent 只把网址当作网页摘要，可以直接发这句话。
 
-| 平台 | 监控服务 | 恢复入口 |
-| --- | --- | --- |
-| [macOS](macos/README.md) | Python 3，launchd 用户任务 | `bash macos/install.sh` |
-| [Windows](windows/README.md) | Go，内嵌页面，通过命名管道访问 Mihomo | `windows\build.cmd` |
+> 请按 https://github.com/CatNum/clash-verge-us-monitor 的 AGENTS.md 在这台电脑安装并验证。保留现有网络设置和自定义脚本，遇到无法判断的分组再问我。
 
-## 先恢复 Clash Verge Rev
+适用于 macOS 和 Windows x64。先在 Clash Verge Rev 中导入并激活自己的订阅。Agent 需要本机读写和运行命令的权限。仅能浏览网页的聊天机器人无法应用本机配置。
 
-1. 在目标电脑导入自己的订阅。扩展脚本匹配 `🔰节点选择`，并筛选以 🇺🇸 开头且包含“美国”的节点。使用其他命名时需要修改脚本。
-2. 备份已有扩展，再右键订阅，打开扩展脚本编辑器，将对应平台 `clash-verge/profile.js` 的完整内容粘贴进去，保存并重新激活订阅。已有自定义脚本时请合并成一个 `main` 函数。脚本会把原本指向 `🔰节点选择` 的规则改走 `🇺🇸 美国节点`。
-3. 在规则模式下，将 `🇺🇸 美国节点` 设为 `♻️ 美国自动故障转移`。开启统一延迟，关闭客户端自动延迟检测。手动选择单个节点时，服务暂停自动选择。
-4. 如需恢复其他设置，按下表核对。再按对应平台说明启动监控。
+## 自动识别什么
 
-| 文件 | 用途 |
+- 读取当前用户的 `profiles.yaml`，通过 `current → option.script` 找到当前订阅专属脚本。支持本地和远程订阅。配置目录和订阅标识无需手填。
+- 节点来自当前订阅的 `proxies` 和不带过滤或覆盖的 inline provider。匹配 🇺🇸、美国、美國、US、USA、United States 及常见美国城市等名称。按原策略过滤并排序，不按服务器地址判断地理位置。
+- 优先识别规则实际使用的常见主代理组，例如“节点选择”“代理选择”“PROXY”。没有唯一常见名称时参考 MATCH 或 FINAL 的目标组。只替换该主组的规则目标，不改 DIRECT、REJECT 或其他分组。**原先指向主组的流量会经美国组转发**。
+- `🇺🇸 美国节点`、`♻️ 美国自动故障转移` 和 `US-OnDemand` 是程序创建的内部名称，用于对接现有监控服务。订阅本身不需要有这些名称。已有同名对象时不直接覆盖。
+- 旧版原样脚本可升级。自定义脚本保留原有 main，先运行原逻辑，再适配返回的配置。工具预检不执行本机脚本。订阅更新会重新匹配节点，手动切换到另一份订阅时重新运行安装流程。
+
+## 手动执行相同流程
+
+在仓库根目录使用 Node.js 20+ 和 npm。安装工具只在配置阶段使用，监控服务本身无需 Node.js。
+
+```sh
+npm ci --ignore-scripts --no-audit --no-fund
+node setup.cjs inspect
+node setup.cjs install
+node setup.cjs verify
+```
+
+`inspect` 只读并输出摘要。检查匹配的节点数和重定向规则数后再安装。`install` 备份并写入订阅扩展，用当前客户端生成配置的临时副本通过本机接口热加载，随后验证运行状态并删除临时文件。重载可能影响当前连接。脚本写入和运行配置分开验证，安装失败时尝试恢复原脚本。重复安装同一版本不会叠加脚本。自动安装只处理当前订阅，不改变 TUN、系统代理、DNS 或客户端测速选项。
+
+- 非标准配置目录追加 `--dir "目录"`。分组或命名特殊时，给预检及安装命令追加 `--group "主分组名"`、`--keyword "节点标记"`。标记按不区分大小写的子串匹配，会替代默认地区识别。安装后会记住这些选项。
+- 仅远程或文件 provider、没有可识别的节点、共享脚本或组名冲突时停止。只有一个节点可以监控，无法自动切换。自定义脚本显著改变节点或路由时需在本机单独适配。
+- 如需分步操作，`apply` 只写入扩展，`activate` 热加载，`verify` 只读验证。也可在客户端重新激活当前订阅后验证。保留手动选择，如需恢复自动模式可在美国节点组选择美国自动故障转移。
+- 原脚本备份保存在 Clash 数据目录的 `us-monitor/setup-backups/编号/`，可能包含私人设置，请勿上传。回滚用 `node setup.cjs restore --backup 编号`，然后在客户端重新激活该订阅。程序不会覆盖回滚前另行编辑的脚本。
+
+## 启动监控
+
+使用规则模式，建议开启统一延迟并关闭客户端自动延迟检测。按下表启动本机监控，打开 [监控页面](http://127.0.0.1:17896/)。监控和页面在同一进程内运行。
+
+| 平台 | 启动方法 |
 | --- | --- |
-| `profile.js` | 订阅级扩展脚本，创建美国节点组和 US-OnDemand 集合 |
-| `rules.yaml` | 可选，合并至订阅的前置规则，包含优酷、Lark 和 RDS 直连 |
-| `global-merge.yaml` | 可选，全局扩展配置示例。使用 fake-ip，DNS 仅监听本机，合并时保留目标机器自己的域名策略 |
-| `settings-reference.yaml` | 仅供在设置界面对照，不能直接作为完整配置导入。按实际网络决定是否同时启用 TUN 和系统代理 |
+| [macOS](macos/README.md) | 服务模式，执行 `bash macos/install.sh` |
+| [Windows](windows/README.md) | 下载 [Windows x64 运行包](https://github.com/CatNum/clash-verge-us-monitor/releases/download/v1.1.1/Clash-US-Windows-x64-d5ad0c9.zip)，只运行其中的 `windows/US-Monitor.exe`。使用本仓库最新的安装工具配置订阅 |
+
+仓库中的 `rules.yaml`、`settings-reference.yaml` 和 `global-merge.yaml` 是可选示例，自动安装不会套用。若只需手动安装订阅扩展，可在客户端中使用对应平台的 `clash-verge/profile.js`，已有自定义脚本时请用上述合并工具。
 
 ## 怎样选节点
 

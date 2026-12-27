@@ -1,0 +1,6 @@
+{
+  "name": "clash-verge-us-monitor-setup",
+  "private": true,
+  "engines": { "node": ">=20" },
+  "dependencies": { "js-yaml": "4.3.2" }
+}
