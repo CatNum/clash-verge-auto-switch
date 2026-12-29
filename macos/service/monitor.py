@@ -695,6 +695,30 @@ button.barGrid:focus-visible{outline-offset:-2px}
 #regionNote{font-size:12px;color:var(--sub);flex:1 1 240px;overflow-wrap:anywhere}
 #regionNote[data-alert=true]{color:var(--warm)}
 @media(max-width:550px){#regionBox{gap:8px;padding:12px}#regionBox label{width:100%}#regionSelect{flex:1;min-width:0}#regionNote{flex-basis:100%}}
+#causes{border-top:1px solid var(--edge);margin-top:22px;padding-top:20px}
+#causes h3{font-size:14px;margin:18px 0 8px}
+#causes .hint{margin-top:8px}
+#causeNode{font:inherit;border:1px solid var(--edge);border-radius:7px;padding:6px 10px;background:var(--surface);min-width:0}
+.distributions{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:12px}
+.distributions>div{background:var(--soft);border-radius:12px;padding:0 16px 16px}
+.distributions>div>div{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:center}
+.ring,.ring b{display:grid;place-items:center;width:108px;height:108px;border-radius:50%}
+.ring b{width:82px;height:82px;background:var(--soft);font-size:17px}
+.causeKey{display:grid;grid-template-columns:9px 1fr auto 48px;align-items:center;gap:6px;font-size:12px;padding:3px 0}
+.causeKey i{width:9px;height:9px;border-radius:50%}
+.causeKey span{text-align:right;color:var(--sub)}
+#causeTrend{display:flex;gap:4px;overflow:auto;padding:4px 0}
+#causeTrend button{flex:1;min-width:53px;display:flex;flex-direction:column;align-items:center;justify-content:end;border:0;padding:4px 0;font-size:11px;color:var(--sub);white-space:pre-line}
+#causeTrend button:hover,#causeTrend button[aria-pressed=true]{background:var(--wash)}
+#causeTrend i{display:flex;flex-direction:column-reverse;justify-content:start;width:60%;max-width:45px;height:116px;margin:5px 0;background:var(--soft);border-radius:4px;overflow:hidden}
+#causeTrend b{color:var(--ink)}
+#causeNodes td:first-child{min-width:120px}
+#causeDetails article{border-top:1px solid var(--edge);padding:12px 0;font-size:13px;overflow-wrap:anywhere}
+#causeDetails strong{color:var(--blue)}
+#causeDetails p{margin-top:4px;color:var(--sub)}
+#causePages{justify-content:flex-end}
+@media(max-width:910px){.distributions{grid-template-columns:1fr}}
+@media(max-width:460px){.distributions>div{padding:0 10px 12px}.ring{width:70px;height:70px}.ring b{width:54px;height:54px;font-size:13px}.distributions>div>div{gap:8px}}
 </style></head>
 <body><main>
 <header><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12h5l4-9 4 18 4-9h5"/></svg>Clash Verge Rev 多地区自动切换</span><time>读取中…</time></header>
@@ -805,6 +829,31 @@ button.barGrid:focus-visible{outline-offset:-2px}
 <p id="noFaults" class="hint">此范围暂无测速异常</p>
 <div id="pageControls" class="flex" hidden><button id="newer">上一页</button><span id="pageNumber"></span><button id="older">下一页</button></div>
 </details>
+</div>
+</div>
+<div id="causes">
+<div class="rangeRow" data-scope="causes"><h2>切换原因分析</h2></div>
+<div class="flex filters">
+<input type="search" id="causeNode" placeholder="搜索原节点或新节点" aria-label="搜索原节点或新节点">
+<select id="causeTrigger" aria-label="检测触发原因"><option value="">全部触发原因</option></select>
+<select id="causeResult" aria-label="最终切换原因"><option value="">全部切换原因</option></select>
+<button id="causeReset">清除筛选</button>
+</div>
+<p class="hint" id="causeCount" aria-live="polite"></p>
+<div id="causeData" hidden>
+<div class="distributions">
+<div><h3>检测触发原因</h3><div id="triggerRing"></div></div>
+<div><h3>最终切换原因</h3><div id="resultRing"></div></div>
+</div>
+<div class="flex apart"><h3>切换原因趋势</h3><select id="causePeriod" aria-label="切换趋势分组"><option value="hour">按小时</option><option value="day">按天</option></select></div>
+<p class="hint">按本地时间统计，颜色对应最终切换原因。选择柱子查看分项次数。</p>
+<div id="causeTrend" tabindex="0" aria-label="切换次数堆叠柱状图"></div>
+<p class="hint" id="bucketInfo" aria-live="polite"></p>
+<h3>原节点切出对比</h3>
+<div class="scroll" tabindex="0"><table aria-label="各节点切换原因"><thead><tr><th>原节点</th><th>切出次数</th><th>主测速超限</th><th>备用超限</th><th>主备超时</th><th>主备失败（其他）</th><th>无法判定</th><th>主要原因</th></tr></thead><tbody id="causeNodes"></tbody></table></div>
+<h3>切换明细</h3>
+<div id="causeDetails"></div>
+<div class="flex" id="causePages"><button id="causePrev">上一页</button><span id="causePage"></span><button id="causeNext">下一页</button></div>
 </div>
 </div>
 <details open id="recent">
@@ -1062,8 +1111,8 @@ function duration(s){
   return Math.floor(s/3600)+' 时 '+Math.floor(s%3600/60)+' 分';
 }
 // A range is a rolling duration (seconds) or a fixed half-open [from,to) interval.
-const scopes=['overview','chart','stability','events'];
-const titles={global:'全局',overview:'切换统计',chart:'延迟与切换',stability:'节点稳定性',events:'最近事件'};
+const scopes=['overview','chart','stability','causes','events'];
+const titles={global:'全局',overview:'切换统计',chart:'延迟与切换',stability:'节点稳定性',causes:'切换原因分析',events:'最近事件'};
 const presets=new Map([[900,'15 分钟'],[3600,'1 小时'],[21600,'6 小时'],[86400,'24 小时'],[604800,'7 天']]);
 function effective(ranges,id){
   return ranges[id]??ranges.global;
@@ -1152,7 +1201,9 @@ function showRanges(){
 function updateRange(id,value){
   closeCustom();
   const old=effective(ranges,'chart'),oldStability=effective(ranges,'stability');
+  const oldCauses=effective(ranges,'causes');
   setRange(ranges,id,value);
+  if(oldCauses!==effective(ranges,'causes'))causePage=0;
   if(old!==effective(ranges,'chart'))selected=null;
   if(oldStability!==effective(ranges,'stability'))pageIndex=0;
   showRanges();
@@ -1234,6 +1285,9 @@ async function loadStats(){
     records=data.filter(e=>within(e,windows.stability));
     if(selected)selected=samples.find(e=>e.at===selected.at&&e.current===selected.current&&e.state===selected.state)||null;
     usage();draw();
+    causeWindow=windows.causes;
+    causeEvents=changes.filter(e=>within(e,causeWindow));
+    drawCauses();
   }catch(err){if(key===seq)$('#error').textContent='统计未能更新，显示上次成功读取的数据。'}
 }
 // In-use probes and candidate batches are counted separately.
@@ -1621,6 +1675,166 @@ plot.onpointerup=e=>{
 plot.onpointercancel=()=>{anchor=null;draw()};
 plot.onpointerleave=()=>{if(!anchor&&start)inspect(selected||switches.at(-1)||samples.at(-1))};
 window.addEventListener('resize',draw);
+const triggerLabels={slow:'建连慢',timeout:'拨号超时',refused:'连接被拒绝',dns:'DNS 解析失败',tls:'TLS 异常',reset:'连接中断',network:'网络不可达',other:'其他拨号错误',legacy:'拨号失败（未分类）',unknown:'触发原因未知'};
+const resultLabels={primary:'主测速超限',backup:'主测速失败，备用超限',timeout:'主备均超时',failed:'主备均失败（其他）',unknown:'无法判定'};
+function switchCause(e){
+  let trigger='unknown';
+  if(e.reason==='slow_connect')trigger='slow';
+  if(e.reason==='dial_failed')trigger=!e.dial_kind?'legacy':
+    ['timeout','refused','dns','tls','reset','network'].includes(e.dial_kind)?e.dial_kind:'other';
+  const [main,backup]=e.attempts||[];
+  let result='unknown';
+  if(main?.ms>delayLimit&&!backup)result='primary';
+  else if(main?.kind&&backup?.ms>delayLimit)result='backup';
+  else if(main?.kind&&backup?.kind)result=main.kind==='timeout'&&backup.kind==='timeout'?'timeout':'failed';
+  return {e,trigger,result,old:e.old||e.checked||'原节点未知'};
+}
+function causeReport(events,query,trigger,result){
+  const rows=[],nodes=new Map(),triggers={},results={};
+  for(const e of events){
+    const item=switchCause(e);
+    if(trigger&&item.trigger!==trigger||result&&item.result!==result)continue;
+    if(query&&![item.old,e.current||''].some(n=>n.toLowerCase().includes(query)))continue;
+    rows.push(item);
+    if(!nodes.has(item.old))nodes.set(item.old,{total:0});
+    const node=nodes.get(item.old);
+    node.total++;
+    node[item.result]=(node[item.result]||0)+1;
+    results[item.result]=(results[item.result]||0)+1;
+    triggers[item.trigger]=(triggers[item.trigger]||0)+1;
+  }
+  return {rows,nodes,triggers,results};
+}
+function causeBuckets(rows,[from,to],daily){
+  const cursor=local(from);
+  if(daily)cursor.setHours(0,0,0,0);
+  else cursor.setTime(cursor.getTime()-cursor.getMinutes()*60000-cursor.getSeconds()*1000);
+  const buckets=[];
+  let index=0;
+  while(cursor.getTime()/1000<to){
+    const bucket={at:cursor.getTime()/1000,total:0};
+    if(daily)cursor.setDate(cursor.getDate()+1);
+    else cursor.setTime(cursor.getTime()+3600000);
+    while(index<rows.length&&rows[index].e.at<cursor.getTime()/1000){
+      const key=rows[index++].result;
+      bucket[key]=(bucket[key]||0)+1;
+      bucket.total++;
+    }
+    buckets.push(bucket);
+  }
+  return buckets;
+}
+const causeColors=['var(--blue)','var(--warm)','var(--hot)','var(--tone)','#8796aa','#8661c7','#008cb3','#bb588c','#907641','#617084'];
+const resultKeys=Object.keys(resultLabels);
+function causeElement(parent,tag,text){
+  const el=document.createElement(tag);
+  if(text!=null)el.textContent=text;
+  parent.append(el);
+  return el;
+}
+function drawRing(root,labels,counts,total){
+  root.replaceChildren();
+  const ring=causeElement(root,'div'),key=causeElement(root,'div'),stops=[];
+  ring.className='ring';
+  causeElement(ring,'b',total+' 次');
+  let sum=0;
+  Object.keys(labels).forEach((id,i)=>{
+    const n=counts[id];
+    if(!n)return;
+    stops.push(causeColors[i]+' '+sum*100/total+'% '+(sum+n)*100/total+'%');
+    sum+=n;
+    const line=causeElement(key,'div');
+    line.className='causeKey';
+    causeElement(line,'i').style.background=causeColors[i];
+    causeElement(line,'div',labels[id]);
+    causeElement(line,'b',n);
+    causeElement(line,'span',percent(n/total));
+  });
+  ring.style.background='conic-gradient('+stops.join(',')+')';
+}
+function drawCauseTrend(rows){
+  const root=$('#causeTrend'),daily=$('#causePeriod').value==='day';
+  const buckets=causeBuckets(rows,causeWindow,daily);
+  const max=Math.max(...buckets.map(b=>b.total));
+  const selectedAt=root.querySelector('[aria-pressed=true]')?.dataset.at;
+  root.replaceChildren();
+  $('#bucketInfo').textContent='';
+  for(const b of buckets){
+    const button=causeElement(root,'button');
+    const label=daily?day(b.at):day(b.at)+'\n'+clock(b.at);
+    const info=label.replace('\n',' ')+' · '+b.total+' 次'+resultKeys.filter(k=>b[k]).map(k=>' · '+resultLabels[k]+' '+b[k]).join('');
+    button.title=info;
+    button.setAttribute('aria-label',info);
+    button.dataset.at=b.at;
+    button.setAttribute('aria-pressed',String(selectedAt===String(b.at)));
+    if(selectedAt===String(b.at))$('#bucketInfo').textContent=info;
+    button.onclick=()=>{
+      root.querySelector('[aria-pressed=true]')?.setAttribute('aria-pressed','false');
+      button.setAttribute('aria-pressed','true');
+      $('#bucketInfo').textContent=info;
+    };
+    causeElement(button,'b',b.total);
+    const stack=causeElement(button,'i');
+    resultKeys.forEach((k,i)=>{
+      if(!b[k])return;
+      const part=causeElement(stack,'span');
+      part.style.background=causeColors[i];
+      part.style.height=b[k]*100/max+'%';
+    });
+    button.append(label);
+  }
+}
+function drawCauseNodes(nodes){
+  const body=$('#causeNodes');
+  body.replaceChildren();
+  for(const [name,c] of [...nodes].sort((a,b)=>b[1].total-a[1].total)){
+    const row=body.insertRow(),values=resultKeys.map(k=>c[k]||0);
+    const top=resultKeys.filter(k=>c[k]===Math.max(...values)).map(k=>resultLabels[k]);
+    for(const value of [name,c.total,...values,top.join('、')])row.insertCell().textContent=value;
+  }
+}
+let causeEvents=[],causeWindow=[],causePage=0,causeRows=[];
+function drawCausePage(){
+  const root=$('#causeDetails'),size=10,pages=Math.ceil(causeRows.length/size);
+  causePage=Math.min(causePage,pages-1);
+  root.replaceChildren();
+  for(const {e,old,result} of causeRows.slice(causePage*size,(causePage+1)*size)){
+    const block=causeElement(root,'article');
+    causeElement(block,'b',day(e.at)+' '+clock(e.at,true)+'　'+old+' → '+(e.current||'未知节点'));
+    causeElement(block,'p','触发 · '+(triggerText(e)||'未知'));
+    const [main,backup]=e.attempts||[];
+    const first=main?probeText(main):'无明细'+(e.before>0?'（原节点复测 '+e.before+' ms）':'');
+    causeElement(block,'p','主测速 · '+first+'　备用 · '+(backup?probeText(backup):main?.ms?'未触发':'无记录'));
+    causeElement(block,'strong','切换 · '+resultLabels[result]+'　新节点 · '+(e.delay>0?delayText(e.delay):'无记录'));
+  }
+  $('#causePages').hidden=pages<=1;
+  $('#causePage').textContent=(causePage+1)+' / '+pages;
+  $('#causePrev').disabled=!causePage;
+  $('#causeNext').disabled=causePage+1>=pages;
+}
+function drawCauses(){
+  const query=$('#causeNode').value.trim().toLowerCase();
+  const {rows,nodes,triggers,results}=causeReport(causeEvents,query,$('#causeTrigger').value,$('#causeResult').value);
+  $('#causeCount').textContent=(rows.length?'匹配 '+rows.length+' / '+causeEvents.length+' 次自动切换':causeEvents.length?'没有匹配的切换记录':'此时段暂无自动切换')+
+    ' · 仅含已确认的自动切换。超限指超过 500 ms，旧记录证据不足时标为无法判定。';
+  $('#causeData').hidden=!rows.length;
+  if(!rows.length){causePage=0;return}
+  drawRing($('#triggerRing'),triggerLabels,triggers,rows.length);
+  drawRing($('#resultRing'),resultLabels,results,rows.length);
+  drawCauseTrend(rows);
+  drawCauseNodes(nodes);
+  causeRows=rows.reverse();
+  drawCausePage();
+}
+for(const [id,labels] of [['causeTrigger',triggerLabels],['causeResult',resultLabels]]){
+  for(const [key,label] of Object.entries(labels))$('#'+id).add(new Option(label,key));
+}
+const causeFilters=[$('#causeNode'),$('#causeTrigger'),$('#causeResult')];
+for(const input of causeFilters)input.oninput=()=>{causePage=0;drawCauses()};
+$('#causeReset').onclick=()=>{for(const input of causeFilters)input.value='';causePage=0;drawCauses()};
+$('#causePeriod').onchange=drawCauses;
+$('#causePrev').onclick=()=>{causePage--;drawCausePage()};
+$('#causeNext').onclick=()=>{causePage++;drawCausePage()};
 let latestEvent='';
 function syncStats(events){
   const key=JSON.stringify(events[0]);

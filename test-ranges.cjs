@@ -4,7 +4,7 @@ const html=fs.readFileSync(__dirname+'/windows/service/panel.html','utf8');
 const code=html.slice(html.indexOf('const DAY='),html.indexOf('const ranges={'));
 const {scopes,bounds,effective,setRange,summaryFor,within,validRange}=vm.runInNewContext(code+'\n({scopes,bounds,effective,setRange,summaryFor,within,validRange})');
 const t=1798101119;
-assert.deepEqual([...scopes],['overview','chart','stability','events']);
+assert.deepEqual([...scopes],['overview','chart','stability','causes','events']);
 assert.deepEqual([...html.matchAll(/data-scope="(\w+)"/g)].map(m=>m[1]),['global',...scopes]);
 const r={global:3600,overview:900,chart:[t-450,t-20]};
 assert.equal(effective(r,'overview'),900);
